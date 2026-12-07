@@ -192,9 +192,9 @@ export function buildStadium(scene, renderer) {
 
   // 5. Placas de publicidade ao redor do campo
   const ads = [
-    { text: 'SUPER PELADA 3D', bg: '#1d4ed8', fg: '#ffffff' },
+    { text: 'FUTE-PLAY 3D', bg: '#1d4ed8', fg: '#ffffff' },
     { text: 'CHUTE CERTO', bg: '#f59e0b', fg: '#0f172a' },
-    { text: 'ARENA BRASIL', bg: '#15803d', fg: '#ffffff' },
+    { text: 'CANTO DO SOSSEGO', bg: '#15803d', fg: '#ffffff' },
     { text: 'GOLAÇO TURBO', bg: '#dc2626', fg: '#ffffff' },
   ];
   const adTextures = ads.map((a) => createAdBoardTexture(a.text, a.bg, a.fg, maxAniso));

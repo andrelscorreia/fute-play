@@ -13,7 +13,7 @@ import {
 import { computeBotInput, computeGoalkeeperInput, KEEPER_PROFILES } from './bots.js';
 import { ParticleSystem } from './particles.js';
 
-const PEER_PREFIX = 'superpelada2v2-';
+const PEER_PREFIX = 'futeplay2v2-';
 
 // Guard de WebGL por software (SwiftShader/llvmpipe)
 const isSoftwareGl = (() => {
@@ -754,7 +754,7 @@ function applyQualityMode(mode, autoTier = 0, persist = true) {
 
   if (persist) {
     try {
-      localStorage.setItem('superpelada_quality', mode);
+      localStorage.setItem('futeplay_quality', mode);
     } catch {
       // ignora armazenamento bloqueado em TV
     }
@@ -793,7 +793,8 @@ if (qualityBtn) {
 
 // Restaura preferência salva de qualidade gráfica (ex: Ultra Leve na TV)
 try {
-  const savedQuality = localStorage.getItem('superpelada_quality');
+  const savedQuality =
+    localStorage.getItem('futeplay_quality') || localStorage.getItem('superpelada_quality');
   if (savedQuality && ['auto', 'normal', 'light', 'ultra'].includes(savedQuality)) {
     applyQualityMode(savedQuality, 0, false);
   }
