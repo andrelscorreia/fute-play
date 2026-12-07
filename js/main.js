@@ -431,8 +431,25 @@ function initPeerHost() {
 
   peer.on('connection', (conn) => {
     const allowedSlots = getActiveSlotIndices();
-    const foundSlot = allowedSlots.find((s) => connectedPeers[s] === null);
-    const assignedSlot = foundSlot !== undefined ? foundSlot : -1;
+    let assignedSlot = -1;
+
+    if (state.matchMode === '2v2') {
+      const blueConnected = Boolean(connectedPeers[0] || connectedPeers[1]);
+      const redConnected = Boolean(connectedPeers[2] || connectedPeers[3]);
+      if (blueConnected && !redConnected) {
+        // Time azul já tem player, coloca obrigatoriamente no time vermelho
+        assignedSlot = [2, 3].find((s) => connectedPeers[s] === null) ?? -1;
+      } else if (redConnected && !blueConnected) {
+        // Time vermelho já tem player, coloca obrigatoriamente no time azul
+        assignedSlot = [0, 1].find((s) => connectedPeers[s] === null) ?? -1;
+      }
+    }
+
+    if (assignedSlot === -1) {
+      const foundSlot = allowedSlots.find((s) => connectedPeers[s] === null);
+      assignedSlot = foundSlot !== undefined ? foundSlot : -1;
+    }
+
     if (assignedSlot === -1) {
       const maxCount = allowedSlots.length;
       conn.on('open', () => {
@@ -903,15 +920,21 @@ document.querySelectorAll('.seg-btn[data-mode]').forEach((btn) => {
   });
 });
 
-// Restaura preferência salva de qualidade gráfica (ex: Ultra Leve na TV)
+// Restaura ou detecta automaticamente a melhor qualidade para o dispositivo (PC = Normal/Top, TV/Mobile = Auto)
 try {
   const savedQuality =
     localStorage.getItem('futeplay_quality') || localStorage.getItem('superpelada_quality');
   if (savedQuality && ['auto', 'normal', 'light', 'ultra'].includes(savedQuality)) {
     applyQualityMode(savedQuality, 0, false);
+  } else {
+    // Detecção inteligente de dispositivo
+    const ua = navigator.userAgent || '';
+    const isMobileOrTv = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|SmartTV|Tizen|NetCast|WebTV|HbbTV|CrKey/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1200);
+    const defaultMode = isMobileOrTv ? 'auto' : 'normal';
+    applyQualityMode(defaultMode, 0, false);
   }
 } catch (err) {
-  // ignora
+  applyQualityMode('normal', 0, false);
 }
 
 startMatchBtn.addEventListener('click', startMatch);
