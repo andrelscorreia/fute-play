@@ -53,6 +53,7 @@ const rematchBtn = document.getElementById('rematch-btn');
 const backLobbyBtn = document.getElementById('back-lobby-btn');
 const toggleCamBtn = document.getElementById('toggle-cam-btn');
 const keeperDiffBtn = document.getElementById('keeper-diff-btn');
+const qualityBtn = document.getElementById('quality-btn');
 const muteBtn = document.getElementById('mute-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const lobbyBtn = document.getElementById('lobby-btn');
@@ -64,29 +65,42 @@ window.addEventListener('keydown', () => audio.unlock(), { once: true });
 
 // Cena Three.js
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x091224);
-scene.fog = new THREE.FogExp2(0x091224, 0.0082);
+const SCENE_BG_COLOR = new THREE.Color(0x091224);
+const SCENE_FOG = new THREE.FogExp2(0x091224, 0.0082);
+scene.background = SCENE_BG_COLOR;
+scene.fog = SCENE_FOG;
 
 const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 220);
 camera.position.set(0, 16.5, 23.5);
 camera.lookAt(0, 0.5, 0);
 
+function computeTargetPixelRatio(lightMode) {
+  if (isSoftwareGl) return 1;
+  const dpr = window.devicePixelRatio || 1;
+  if (lightMode) {
+    // Em TVs 1080p/4K reduz bastante o fill-rate mantendo nitidez da HUD HTML
+    return Math.min(0.85, 1180 / Math.max(window.innerWidth, 1180));
+  }
+  return window.innerWidth >= 1600 ? 1.0 : Math.min(dpr, 1.35);
+}
+
 const renderer = new THREE.WebGLRenderer({
-  antialias: !isSoftwareGl,
+  antialias: !isSoftwareGl && window.innerWidth < 1920,
   powerPreference: 'high-performance',
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(computeTargetPixelRatio(false));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = !isSoftwareGl;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 mountEl.appendChild(renderer.domElement);
 
 // Environment Map Procedural (RoomEnvironment)
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
-scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = envTexture;
 pmremGenerator.dispose();
 
 // Iluminação de estádio (Key Light quente com sombras + HemisphereLight fria + Rim Light)
@@ -96,14 +110,14 @@ scene.add(hemiLight);
 const keyLight = new THREE.DirectionalLight(0xfff5e0, 2.2);
 keyLight.position.set(14, 28, 16);
 keyLight.castShadow = !isSoftwareGl;
-keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.mapSize.set(1024, 1024);
 keyLight.shadow.camera.near = 4;
 keyLight.shadow.camera.far = 75;
 keyLight.shadow.camera.left = -28;
 keyLight.shadow.camera.right = 28;
 keyLight.shadow.camera.top = 22;
 keyLight.shadow.camera.bottom = -22;
-keyLight.shadow.bias = -0.0005;
+keyLight.shadow.bias = -0.0006;
 keyLight.shadow.normalBias = 0.02;
 scene.add(keyLight);
 
@@ -256,6 +270,8 @@ const state = {
   camShake: 0,
   camPreset: 'fifa', // 'fifa' | 'wide'
   keeperDifficulty: 'medium', // 'off' | 'easy' | 'medium' | 'hard'
+  qualityMode: 'auto', // 'auto' | 'normal' | 'light'
+  isLightActive: false,
   stats: {
     blue: { shots: 0, tackles: 0 },
     red: { shots: 0, tackles: 0 },
@@ -692,6 +708,59 @@ if (keeperDiffBtn) {
   });
 }
 
+function applyQualityMode(mode, autoTriggered = false) {
+  state.qualityMode = mode;
+  const useLight = mode === 'light' || (mode === 'auto' && autoTriggered);
+  const changedShadows = state.isLightActive !== useLight;
+  state.isLightActive = useLight;
+
+  renderer.setPixelRatio(computeTargetPixelRatio(useLight));
+  const wantShadows = !isSoftwareGl && !useLight;
+  if (renderer.shadowMap.enabled !== wantShadows) {
+    renderer.shadowMap.enabled = wantShadows;
+    keyLight.castShadow = wantShadows;
+    scene.traverse((obj) => {
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => (m.needsUpdate = true));
+        else obj.material.needsUpdate = true;
+      }
+    });
+  } else if (changedShadows) {
+    keyLight.castShadow = wantShadows;
+  }
+
+  scene.fog = useLight ? null : SCENE_FOG;
+  scene.environment = useLight ? null : envTexture;
+  particles.setLowQuality(useLight);
+
+  if (qualityBtn) {
+    if (mode === 'auto') {
+      qualityBtn.textContent = useLight ? 'Gráficos: Leve (Auto)' : 'Gráficos: Auto';
+    } else if (mode === 'light') {
+      qualityBtn.textContent = 'Gráficos: Leve (TV)';
+    } else {
+      qualityBtn.textContent = 'Gráficos: Normal';
+    }
+  }
+  document.querySelectorAll('.seg-btn[data-quality]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.quality === mode);
+  });
+}
+
+document.querySelectorAll('.seg-btn[data-quality]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applyQualityMode(btn.dataset.quality, false);
+  });
+});
+
+if (qualityBtn) {
+  const qOrder = ['auto', 'light', 'normal'];
+  qualityBtn.addEventListener('click', () => {
+    const next = qOrder[(qOrder.indexOf(state.qualityMode) + 1) % qOrder.length];
+    applyQualityMode(next, false);
+  });
+}
+
 startMatchBtn.addEventListener('click', startMatch);
 rematchBtn.addEventListener('click', startMatch);
 backLobbyBtn.addEventListener('click', () => {
@@ -862,7 +931,35 @@ function afterDraw(cb) {
   frameId = window.setTimeout(poll, 5);
 }
 
+let lastFrameNow = performance.now();
+let perfSampleCount = 0;
+let perfSampleSum = 0;
+let slowWindowStreak = 0;
+
 function tick() {
+  const now = performance.now();
+  const realFrameMs = now - lastFrameNow;
+  lastFrameNow = now;
+
+  // Monitor automático de FPS para Smart TVs / dispositivos leves
+  if (!isSoftwareGl && state.qualityMode === 'auto' && !state.isLightActive && realFrameMs < 250) {
+    perfSampleCount += 1;
+    perfSampleSum += realFrameMs;
+    if (perfSampleCount >= 30) {
+      const avgMs = perfSampleSum / perfSampleCount;
+      perfSampleCount = 0;
+      perfSampleSum = 0;
+      if (avgMs > 42) {
+        slowWindowStreak += 1;
+        if (slowWindowStreak >= 2) {
+          applyQualityMode('auto', true);
+        }
+      } else {
+        slowWindowStreak = 0;
+      }
+    }
+  }
+
   const dt = Math.min(0.04, clock.getDelta());
   const elapsed = clock.getElapsedTime();
 
@@ -953,7 +1050,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(computeTargetPixelRatio(state.isLightActive));
 });
 
 // Inicializa PeerJS e começa o loop 3D

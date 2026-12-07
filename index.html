@@ -680,6 +680,12 @@
                     <button type="button" class="seg-btn active" data-keeper="medium">Médio</button>
                     <button type="button" class="seg-btn" data-keeper="hard">Difícil</button>
                   </div>
+                  <div class="duration-group">
+                    <span class="duration-label">Qualidade:</span>
+                    <button type="button" class="seg-btn active" data-quality="auto">Auto</button>
+                    <button type="button" class="seg-btn" data-quality="normal">Normal</button>
+                    <button type="button" class="seg-btn" data-quality="light">Leve (TV)</button>
+                  </div>
                 </div>
                 <button id="start-match-btn" type="button" class="primary-btn">Iniciar Partida</button>
               </div>
@@ -717,6 +723,7 @@
       <!-- Barra Discreta Durante a Partida -->
       <div id="match-dock" class="bottom-dock interactive hidden">
         <button id="keeper-diff-btn" type="button" class="dock-btn">Goleiro: Médio</button>
+        <button id="quality-btn" type="button" class="dock-btn">Gráficos: Auto</button>
         <button id="toggle-cam-btn" type="button" class="dock-btn">Câmera: FIFA</button>
         <button id="mute-btn" type="button" class="dock-btn">Som: Ligado</button>
         <button id="pause-btn" type="button" class="dock-btn">Pausar</button>

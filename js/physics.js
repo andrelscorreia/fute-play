@@ -31,6 +31,10 @@ export function triggerRagdoll(player, dirX, dirZ, power, audio, particles) {
 }
 
 export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake) {
+  const prevX = ball.x;
+  const prevY = ball.y;
+  const prevZ = ball.z;
+
   // Efeito Magnus de curva nos chutes
   const horizSpeed = Math.hypot(ball.vx, ball.vz);
   if (horizSpeed > 1.0 && Math.abs(ball.spinY) > 0.05) {
@@ -76,7 +80,7 @@ export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake)
     ball.mesh.rotation.y += ball.spinY * dt * 0.5;
   }
 
-  // Colisão com postes verticais das traves
+  // Colisão com postes verticais das traves e travessão
   const postRadiusSum = BALL_RADIUS + PITCH.postRadius;
   const sides = [-1, 1];
   const postsZ = [-PITCH.goalHalfWidth, PITCH.goalHalfWidth];
@@ -127,44 +131,98 @@ export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake)
     }
   }
 
-  // Verifica se está dentro da área da meta (gol!)
-  const inGoalZ = Math.abs(ball.z) < PITCH.goalHalfWidth - BALL_RADIUS * 0.35;
-  const inGoalY = ball.y < PITCH.goalHeight - BALL_RADIUS * 0.25;
+  // Colisão física completa das redes (externa e interna) + validação de gol apenas pela boca frontal
+  const hw = PITCH.goalHalfWidth;
+  const gh = PITCH.goalHeight;
+  const backX = PITCH.halfLength + PITCH.goalDepth;
+  const goalTriggerX = PITCH.halfLength + BALL_RADIUS * 0.35;
+  let insideAnyGoalCage = false;
 
-  if (!ball.goalScored && inGoalZ && inGoalY) {
-    if (ball.x > PITCH.halfLength + BALL_RADIUS * 0.35) {
-      ball.goalScored = true;
-      onGoal('blue'); // Time Azul ataca para +X
-    } else if (ball.x < -PITCH.halfLength - BALL_RADIUS * 0.35) {
-      ball.goalScored = true;
-      onGoal('red'); // Time Vermelho ataca para -X
+  for (const s of sides) {
+    const localX = ball.x * s;
+    const prevLocalX = prevX * s;
+
+    const wasInsideCage =
+      prevLocalX >= PITCH.halfLength &&
+      prevLocalX <= backX &&
+      Math.abs(prevZ) < hw &&
+      prevY < gh;
+
+    let enteredThroughFront = false;
+    if (prevLocalX < PITCH.halfLength && localX >= PITCH.halfLength && localX > prevLocalX) {
+      const tFront = (PITCH.halfLength - prevLocalX) / (localX - prevLocalX);
+      const crossZ = prevZ + (ball.z - prevZ) * tFront;
+      const crossY = prevY + (ball.y - prevY) * tFront;
+      if (Math.abs(crossZ) < hw - BALL_RADIUS * 0.15 && crossY < gh - BALL_RADIUS * 0.15) {
+        enteredThroughFront = true;
+      }
+    }
+
+    if (wasInsideCage || enteredThroughFront) {
+      // Bola legitimamente dentro da rede do gol: amortece e segura lá dentro
+      if (localX >= PITCH.halfLength) {
+        insideAnyGoalCage = true;
+
+        if (!ball.goalScored && localX > goalTriggerX) {
+          const inGoalZ = Math.abs(ball.z) < hw - BALL_RADIUS * 0.2;
+          const inGoalY = ball.y < gh - BALL_RADIUS * 0.2;
+          if (inGoalZ && inGoalY) {
+            ball.goalScored = true;
+            onGoal(s > 0 ? 'blue' : 'red');
+          }
+        }
+
+        const maxGoalX = backX - BALL_RADIUS;
+        if (localX > maxGoalX) {
+          ball.x = s * maxGoalX;
+          ball.vx = -s * Math.abs(ball.vx) * 0.24;
+          ball.vz *= 0.6;
+        }
+        const maxGoalZ = hw - BALL_RADIUS;
+        if (ball.z > maxGoalZ) {
+          ball.z = maxGoalZ;
+          ball.vz = -Math.abs(ball.vz) * 0.28;
+        } else if (ball.z < -maxGoalZ) {
+          ball.z = -maxGoalZ;
+          ball.vz = Math.abs(ball.vz) * 0.28;
+        }
+        if (ball.y > gh - BALL_RADIUS) {
+          ball.y = gh - BALL_RADIUS;
+          ball.vy = -Math.abs(ball.vy) * 0.28;
+        }
+      }
+    } else if (
+      localX > PITCH.halfLength - BALL_RADIUS * 0.3 &&
+      localX < backX + BALL_RADIUS &&
+      Math.abs(ball.z) < hw + BALL_RADIUS &&
+      ball.y < gh + BALL_RADIUS
+    ) {
+      // Bola fora da meta encostando por fora nas redes laterais, teto ou fundo -> rebate!
+      if (Math.abs(prevZ) >= hw - BALL_RADIUS * 0.2 && localX > PITCH.halfLength) {
+        const zSign = prevZ >= 0 ? 1 : -1;
+        ball.z = zSign * (hw + BALL_RADIUS);
+        if (ball.vz * zSign < 0) {
+          ball.vz = zSign * Math.max(1.0, Math.abs(ball.vz) * 0.42);
+          ball.vx *= 0.85;
+          audio.playBounce(0.28);
+        }
+      } else if (prevY >= gh - BALL_RADIUS * 0.2 && localX > PITCH.halfLength) {
+        ball.y = gh + BALL_RADIUS;
+        if (ball.vy < 0) {
+          ball.vy = Math.max(1.2, Math.abs(ball.vy) * 0.38);
+          audio.playBounce(0.28);
+        }
+      } else if (prevLocalX >= backX - BALL_RADIUS * 0.2) {
+        ball.x = s * (backX + BALL_RADIUS);
+        if (ball.vx * s < 0) {
+          ball.vx = s * Math.max(1.0, Math.abs(ball.vx) * 0.42);
+          audio.playBounce(0.28);
+        }
+      }
     }
   }
 
-  // Se estiver dentro da rede do gol, amortece contra o fundo/laterais da rede
-  if (Math.abs(ball.x) > PITCH.halfLength && Math.abs(ball.z) <= PITCH.goalHalfWidth) {
-    const maxGoalX = PITCH.halfLength + PITCH.goalDepth - BALL_RADIUS;
-    if (ball.x > maxGoalX) {
-      ball.x = maxGoalX;
-      ball.vx = -Math.abs(ball.vx) * 0.25;
-      ball.vz *= 0.6;
-    } else if (ball.x < -maxGoalX) {
-      ball.x = -maxGoalX;
-      ball.vx = Math.abs(ball.vx) * 0.25;
-      ball.vz *= 0.6;
-    }
-    const maxGoalZ = PITCH.goalHalfWidth - BALL_RADIUS;
-    if (ball.z > maxGoalZ) {
-      ball.z = maxGoalZ;
-      ball.vz = -Math.abs(ball.vz) * 0.3;
-    } else if (ball.z < -maxGoalZ) {
-      ball.z = -maxGoalZ;
-      ball.vz = Math.abs(ball.vz) * 0.3;
-    }
-    if (ball.y > PITCH.goalHeight - BALL_RADIUS && ball.y < PITCH.goalHeight + 0.3) {
-      ball.y = PITCH.goalHeight - BALL_RADIUS;
-      ball.vy = -Math.abs(ball.vy) * 0.3;
-    }
+  if (insideAnyGoalCage) {
     return;
   }
 
@@ -204,6 +262,8 @@ export function stepPlayerPhysics(
   onSwapSlot,
   onStatEvent
 ) {
+  const prevPX = player.x;
+  const prevPZ = player.z;
   player.kickAnim = Math.max(0, player.kickAnim - dt);
   player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
   player.fintaCooldown = Math.max(0, player.fintaCooldown - dt);
@@ -250,7 +310,7 @@ export function stepPlayerPhysics(
         player.stateTimer = 0.45;
       }
     }
-    clampPlayerBounds(player);
+    clampPlayerBounds(player, prevPX, prevPZ);
     return;
   }
 
@@ -272,7 +332,7 @@ export function stepPlayerPhysics(
     player.vz *= Math.exp(-5 * dt);
     player.x += player.vx * dt;
     player.z += player.vz * dt;
-    clampPlayerBounds(player);
+    clampPlayerBounds(player, prevPX, prevPZ);
     return;
   }
 
@@ -307,7 +367,7 @@ export function stepPlayerPhysics(
       player.y = 0;
       player.vy = 0;
     }
-    clampPlayerBounds(player);
+    clampPlayerBounds(player, prevPX, prevPZ);
     return;
   }
 
@@ -348,7 +408,7 @@ export function stepPlayerPhysics(
     if (player.stateTimer <= 0) {
       player.state = 'normal';
     }
-    clampPlayerBounds(player);
+    clampPlayerBounds(player, prevPX, prevPZ);
     return;
   }
 
@@ -368,7 +428,7 @@ export function stepPlayerPhysics(
     player.vz = player.diveDir * (kCfg ? kCfg.diveSpeed : 5.8);
     player.vy = 2.9;
     audio.playDribbleDash();
-    clampPlayerBounds(player);
+    clampPlayerBounds(player, prevPX, prevPZ);
     return;
   }
 
@@ -500,7 +560,7 @@ export function stepPlayerPhysics(
 
   player.x += player.vx * dt;
   player.z += player.vz * dt;
-  clampPlayerBounds(player);
+  clampPlayerBounds(player, prevPX, prevPZ);
 
   // Colisão Jogador <-> Bola (condução/drible, defesas de goleiro e bolada na cabeça!)
   if (player.kickIgnoreBallTimer <= 0) {
@@ -622,13 +682,35 @@ function doFinta(player, input, audio, particles) {
   particles.spawnTurfBurst(player.x, 0, player.z, 5);
 }
 
-function clampPlayerBounds(player) {
+function clampPlayerBounds(player, prevX = player.x, prevZ = player.z) {
   const maxX = PITCH.wallX - PLAYER_RADIUS;
   const maxZ = PITCH.wallZ - PLAYER_RADIUS;
-  if (player.x > maxX) player.x = maxX;
-  if (player.x < -maxX) player.x = -maxX;
+  const hw = PITCH.goalHalfWidth;
+
   if (player.z > maxZ) player.z = maxZ;
   if (player.z < -maxZ) player.z = -maxZ;
+
+  // Impede jogadores de atravessarem as redes laterais e de fundo dos gols
+  if (Math.abs(player.x) > PITCH.halfLength) {
+    if (Math.abs(prevZ) >= hw) {
+      if (Math.abs(player.z) < hw + PLAYER_RADIUS) {
+        player.z = (prevZ >= 0 ? 1 : -1) * (hw + PLAYER_RADIUS);
+      }
+      if (player.x > maxX) player.x = maxX;
+      if (player.x < -maxX) player.x = -maxX;
+    } else {
+      const maxGoalX = PITCH.halfLength + PITCH.goalDepth - PLAYER_RADIUS;
+      const maxGoalZ = hw - PLAYER_RADIUS;
+      if (player.x > maxGoalX) player.x = maxGoalX;
+      if (player.x < -maxGoalX) player.x = -maxGoalX;
+      if (player.z > maxGoalZ) player.z = maxGoalZ;
+      if (player.z < -maxGoalZ) player.z = -maxGoalZ;
+      return;
+    }
+  } else {
+    if (player.x > maxX) player.x = maxX;
+    if (player.x < -maxX) player.x = -maxX;
+  }
 }
 
 function lerpAngle(a, b, t) {

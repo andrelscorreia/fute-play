@@ -215,10 +215,10 @@ export function buildStadium(scene, renderer) {
     group.add(boardS);
   }
 
-  // Fundos Oeste e Leste (fora da boca do gol)
-  const endAdGeo = new THREE.BoxGeometry(0.18, 0.85, 8.8);
+  // Fundos Oeste e Leste (encostando nos postes até as laterais sem brecha)
+  const endAdGeo = new THREE.BoxGeometry(0.18, 0.85, 10.3);
   [-1, 1].forEach((sideSign) => {
-    [-8.9, 8.9].forEach((zPos, idx) => {
+    [-8.85, 8.85].forEach((zPos, idx) => {
       const matE = new THREE.MeshStandardMaterial({
         map: adTextures[(idx + (sideSign > 0 ? 1 : 0)) % adTextures.length],
         roughness: 0.5,
@@ -232,14 +232,16 @@ export function buildStadium(scene, renderer) {
 
   // 6. Arquibancadas e Torcida Instanciada
   const standMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
-  const tierColors = [0x1e293b, 0x334155, 0x475569];
+  const tierMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88 }),
+    standMat,
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 }),
+  ];
 
   // Arquibancada Norte (fundo principal visível pela câmera FIFA)
+  const northTierGeo = new THREE.BoxGeometry(52, 1.1, 2.2);
   for (let t = 0; t < 4; t++) {
-    const tier = new THREE.Mesh(
-      new THREE.BoxGeometry(52, 1.1, 2.2),
-      new THREE.MeshStandardMaterial({ color: tierColors[t % tierColors.length], roughness: 0.88 })
-    );
+    const tier = new THREE.Mesh(northTierGeo, tierMaterials[t % tierMaterials.length]);
     tier.position.set(0, 0.55 + t * 1.1, -17.0 - t * 2.1);
     tier.receiveShadow = true;
     group.add(tier);
@@ -299,8 +301,9 @@ export function buildStadium(scene, renderer) {
   ];
   const dummy = new THREE.Object3D();
   crowdPositions.forEach((p, idx) => {
-    dummy.position.set(p.x, p.y, p.z);
     const s = 0.9 + Math.random() * 0.22;
+    p.scale = s;
+    dummy.position.set(p.x, p.y, p.z);
     dummy.scale.set(s, s, s);
     dummy.updateMatrix();
     crowdMesh.setMatrixAt(idx, dummy.matrix);
@@ -350,25 +353,42 @@ export function buildStadium(scene, renderer) {
 
   scene.add(group);
 
+  let lastCrowdUpdate = -1;
+  let wasCelebrating = false;
+
   return {
     goalPosts,
     update(time, celebrateBoost) {
       // Bandeirinhas balançando
-      flags.forEach((f, idx) => {
-        f.rotation.y = Math.sin(time * 5.2 + idx * 1.3) * 0.25;
-      });
-
-      // Torcida animada (mais intensa durante comemoração de gol)
-      const amp = celebrateBoost > 0 ? 0.38 : 0.05;
-      const spd = celebrateBoost > 0 ? 11.0 : 2.6;
-      for (let i = 0; i < crowdPositions.length; i++) {
-        const p = crowdPositions[i];
-        dummy.position.set(p.x, p.y + Math.abs(Math.sin(time * spd + p.phase)) * amp, p.z);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        crowdMesh.setMatrixAt(i, dummy.matrix);
+      for (let i = 0; i < flags.length; i++) {
+        flags[i].rotation.y = Math.sin(time * 5.2 + i * 1.3) * 0.25;
       }
-      crowdMesh.instanceMatrix.needsUpdate = true;
+
+      // Evita reenviar matrizes da torcida para a GPU todo frame quando parado (grande ganho em Smart TVs)
+      if (celebrateBoost > 0) {
+        wasCelebrating = true;
+        if (time - lastCrowdUpdate >= 0.05) {
+          lastCrowdUpdate = time;
+          for (let i = 0; i < crowdPositions.length; i++) {
+            const p = crowdPositions[i];
+            dummy.position.set(p.x, p.y + Math.abs(Math.sin(time * 11.0 + p.phase)) * 0.38, p.z);
+            dummy.scale.set(p.scale, p.scale, p.scale);
+            dummy.updateMatrix();
+            crowdMesh.setMatrixAt(i, dummy.matrix);
+          }
+          crowdMesh.instanceMatrix.needsUpdate = true;
+        }
+      } else if (wasCelebrating) {
+        wasCelebrating = false;
+        for (let i = 0; i < crowdPositions.length; i++) {
+          const p = crowdPositions[i];
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.scale.set(p.scale, p.scale, p.scale);
+          dummy.updateMatrix();
+          crowdMesh.setMatrixAt(i, dummy.matrix);
+        }
+        crowdMesh.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }

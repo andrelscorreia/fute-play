@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 export function createPitchTexture(anisotropy = 4) {
   const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 1024;
+  canvas.width = 1024;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d');
 
   // O plano do campo mede 48 x 30 unidades, e as linhas ficam em 44 x 26
@@ -14,7 +14,7 @@ export function createPitchTexture(anisotropy = 4) {
   ctx.fillStyle = '#1f7a38';
   ctx.fillRect(0, 0, W, H);
 
-  // Listras de corte do gramado (14 faixas ao longo de X)
+  // Listras de corte do gramado (12 faixas ao longo de X)
   const marginX = (2 / 48) * W;
   const marginY = (2 / 30) * H;
   const pitchW = W - marginX * 2;
@@ -27,8 +27,8 @@ export function createPitchTexture(anisotropy = 4) {
     ctx.fillRect(marginX + i * stripeW, marginY, stripeW + 1, pitchH);
   }
 
-  // Granulado sutil de grama para dar textura orgânica
-  for (let i = 0; i < 18000; i++) {
+  // Granulado sutil de grama para dar textura orgânica (otimizado para TV)
+  for (let i = 0; i < 3500; i++) {
     const rx = Math.random() * W;
     const ry = Math.random() * H;
     ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
@@ -37,7 +37,7 @@ export function createPitchTexture(anisotropy = 4) {
 
   // Linhas brancas do campo
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 4;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -66,7 +66,7 @@ export function createPitchTexture(anisotropy = 4) {
   // Ponto central
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 5, 0, Math.PI * 2);
   ctx.fill();
 
   // Grandes áreas (profundidade 6.5m, largura 14m)
@@ -86,10 +86,10 @@ export function createPitchTexture(anisotropy = 4) {
   const arcR = (3.2 / 44) * pitchW;
 
   ctx.beginPath();
-  ctx.arc(left + penSpotOffset, cy, 7, 0, Math.PI * 2);
+  ctx.arc(left + penSpotOffset, cy, 3.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(right - penSpotOffset, cy, 7, 0, Math.PI * 2);
+  ctx.arc(right - penSpotOffset, cy, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.beginPath();
@@ -101,7 +101,7 @@ export function createPitchTexture(anisotropy = 4) {
   ctx.stroke();
 
   // Arcos de escanteio
-  const cornerR = 26;
+  const cornerR = 13;
   ctx.beginPath();
   ctx.arc(left, top, cornerR, 0, Math.PI / 2);
   ctx.stroke();
