@@ -167,6 +167,8 @@ const ball = {
   spinY: 0,
   goalScored: false,
   lastTouchedBy: null,
+  carrier: null,
+  stealLockTimer: 0,
   mesh: ballMesh,
 };
 
@@ -177,6 +179,11 @@ const KICKOFF_POSITIONS = [
   { x: 5.5, z: 3.2, facing: -Math.PI / 2 },
   { x: 10.5, z: -3.2, facing: -Math.PI / 2 },
 ];
+
+const KICKOFF_POSITIONS_1V1 = {
+  0: { x: -5.5, z: 0, facing: Math.PI / 2 },
+  2: { x: 5.5, z: 0, facing: -Math.PI / 2 },
+};
 
 const players = [0, 1, 2, 3].map((slotIndex) => {
   const model = createCartoonPlayer(slotIndex, shadowTex, maxAniso);
@@ -266,6 +273,7 @@ const allActors = [...players, ...goalkeepers];
 // Estado da Partida e Controles
 const state = {
   phase: 'lobby', // 'lobby' | 'playing' | 'paused' | 'goal' | 'fulltime'
+  matchMode: '2v2', // '1v1' | '2v2'
   matchDurationSec: 180,
   timeLeft: 180,
   scoreBlue: 0,
@@ -281,6 +289,14 @@ const state = {
     red: { shots: 0, tackles: 0 },
   },
 };
+
+function getActiveSlotIndices() {
+  return state.matchMode === '1v1' ? [0, 2] : [0, 1, 2, 3];
+}
+
+function getActivePlayers() {
+  return state.matchMode === '1v1' ? [players[0], players[2]] : players;
+}
 
 // Conexões PeerJS (por slot 0..3)
 const connectedPeers = [null, null, null, null];
@@ -351,7 +367,17 @@ function updateSlotUI(slotIdx) {
   if (!card) return;
   const statusEl = card.querySelector('.slot-status');
   const subEl = card.querySelector('.slot-sub');
+  const disabledIn1v1 = state.matchMode === '1v1' && (slotIdx === 1 || slotIdx === 3);
   const isConnected = Boolean(connectedPeers[slotIdx]);
+
+  card.classList.toggle('slot-disabled', disabledIn1v1);
+  if (disabledIn1v1) {
+    card.classList.remove('connected');
+    statusEl.textContent = 'Inativo (1x1)';
+    subEl.textContent = 'Desativado no modo 1 contra 1';
+    players[slotIdx].isBot = true;
+    return;
+  }
 
   if (isConnected) {
     card.classList.add('connected');
@@ -399,10 +425,15 @@ function initPeerHost() {
   });
 
   peer.on('connection', (conn) => {
-    let assignedSlot = connectedPeers.findIndex((p) => p === null);
+    const allowedSlots = getActiveSlotIndices();
+    const assignedSlot = allowedSlots.find((s) => connectedPeers[s] === null) ?? -1;
     if (assignedSlot === -1) {
+      const maxCount = allowedSlots.length;
       conn.on('open', () => {
-        conn.send({ type: 'full', message: 'Sala cheia (4/4 jogadores conectados)!' });
+        conn.send({
+          type: 'full',
+          message: `Sala cheia (${maxCount}/${maxCount} jogadores conectados no modo ${state.matchMode === '1v1' ? '1x1' : '2v2'})!`,
+        });
         setTimeout(() => conn.close(), 300);
       });
       return;
@@ -479,6 +510,7 @@ function initPeerHost() {
 
 // Troca de jogador com Bot do mesmo time (Botão X longe da bola)
 function handleSwapSlot(player) {
+  if (state.matchMode === '1v1') return false;
   const mate = players.find((p) => p.team === player.team && p.slotIndex !== player.slotIndex);
   if (!mate || !mate.isBot) return false;
 
@@ -543,9 +575,15 @@ function resetPositionsForKickoff() {
   ball.spinY = 0;
   ball.goalScored = false;
   ball.lastTouchedBy = null;
+  ball.carrier = null;
+  ball.stealLockTimer = 0;
 
   allActors.forEach((p, idx) => {
-    const start = p.isKeeper ? KEEPER_POSITIONS[idx - players.length] : KICKOFF_POSITIONS[idx];
+    const start = p.isKeeper
+      ? KEEPER_POSITIONS[idx - players.length]
+      : state.matchMode === '1v1' && KICKOFF_POSITIONS_1V1[idx]
+        ? KICKOFF_POSITIONS_1V1[idx]
+        : KICKOFF_POSITIONS[idx];
     p.x = start.x;
     p.y = 0;
     p.z = start.z;
@@ -791,6 +829,53 @@ if (qualityBtn) {
   });
 }
 
+function applyMatchMode(mode) {
+  state.matchMode = mode === '1v1' ? '1v1' : '2v2';
+  const is1v1 = state.matchMode === '1v1';
+
+  // Se houver celular conectado em vagas 1 ou 3 e mudar para 1x1, move para a vaga ativa livre
+  if (is1v1) {
+    [1, 3].forEach((extraSlot) => {
+      const conn = connectedPeers[extraSlot];
+      if (!conn) return;
+      const targetSlot = !connectedPeers[2] ? 2 : !connectedPeers[0] ? 0 : -1;
+      if (targetSlot !== -1) {
+        connectedPeers[extraSlot] = null;
+        connectedPeers[targetSlot] = conn;
+        remoteInputs[targetSlot] = remoteInputs[extraSlot];
+        remoteInputs[extraSlot] = createEmptyInput();
+        conn.send({
+          type: 'assigned',
+          slot: targetSlot,
+          number: targetSlot + 1,
+          team: targetSlot < 2 ? 'blue' : 'red',
+          teamLabel: targetSlot < 2 ? 'Time Azul' : 'Time Vermelho',
+          label: `J${targetSlot + 1}`,
+        });
+      }
+    });
+  }
+
+  players[1].model.root.visible = !is1v1;
+  players[3].model.root.visible = !is1v1;
+
+  const titleEl = document.querySelector('.lobby-title');
+  if (titleEl) {
+    titleEl.textContent = is1v1 ? 'FUTE-PLAY · FUTEBOL 1v1' : 'FUTE-PLAY · FUTEBOL 2v2';
+  }
+  document.querySelectorAll('.seg-btn[data-mode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === state.matchMode);
+  });
+  [0, 1, 2, 3].forEach(updateSlotUI);
+  resetPositionsForKickoff();
+}
+
+document.querySelectorAll('.seg-btn[data-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applyMatchMode(btn.dataset.mode);
+  });
+});
+
 // Restaura preferência salva de qualidade gráfica (ex: Ultra Leve na TV)
 try {
   const savedQuality =
@@ -893,7 +978,7 @@ function updateCamera(dt, elapsed) {
   camera.lookAt(camTarget);
 }
 
-function getPlayerInput(player, dt) {
+function getPlayerInput(player, activePlayers, dt) {
   const idx = player.slotIndex;
   // Se houver celular conectado neste slot, usa o gamepad SNES remoto
   if (connectedPeers[idx]) {
@@ -945,7 +1030,7 @@ function getPlayerInput(player, dt) {
   }
 
   player.isBot = true;
-  return computeBotInput(player, players, ball, dt);
+  return computeBotInput(player, activePlayers, ball, dt);
 }
 
 // Pre-warm shaders em GPU real
@@ -1035,7 +1120,8 @@ function tick() {
       }
     );
 
-    const activeActors = state.keeperDifficulty === 'off' ? players : allActors;
+    const activePlayers = getActivePlayers();
+    const activeActors = state.keeperDifficulty === 'off' ? activePlayers : [...activePlayers, ...goalkeepers];
 
     activeActors.forEach((p) => {
       let inp;
@@ -1044,7 +1130,7 @@ function tick() {
       } else if (p.isKeeper) {
         inp = computeGoalkeeperInput(p, ball, dt, state.keeperDifficulty);
       } else {
-        inp = getPlayerInput(p, dt);
+        inp = getPlayerInput(p, activePlayers, dt);
       }
       stepPlayerPhysics(
         p,
@@ -1061,7 +1147,7 @@ function tick() {
       );
     });
 
-    resolvePlayerCollisions(activeActors, audio, particles);
+    resolvePlayerCollisions(activeActors, audio, particles, ball);
   }
 
   // Sincroniza modelos 3D com estado físico
@@ -1071,7 +1157,8 @@ function tick() {
   ballShadow.scale.setScalar(ballScaleShadow);
   ballShadow.material.opacity = 0.6 * ballScaleShadow;
 
-  allActors.forEach((p) => {
+  const visibleActors = [...getActivePlayers(), ...goalkeepers];
+  visibleActors.forEach((p) => {
     p.model.root.position.set(p.x, p.y, p.z);
     p.model.root.rotation.y = p.facing;
     animateCartoonPlayer(p, dt, elapsed);

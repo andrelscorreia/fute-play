@@ -371,6 +371,10 @@
         box-shadow: 0 0 22px var(--red-glow);
       }
 
+      .player-slot.slot-disabled {
+        opacity: 0.36;
+      }
+
       .slot-top {
         display: flex;
         align-items: center;
@@ -667,6 +671,11 @@
 
               <div class="match-controls">
                 <div class="options-stack">
+                  <div class="duration-group">
+                    <span class="duration-label">Modo:</span>
+                    <button type="button" class="seg-btn" data-mode="1v1">1 contra 1</button>
+                    <button type="button" class="seg-btn active" data-mode="2v2">2 contra 2</button>
+                  </div>
                   <div class="duration-group">
                     <span class="duration-label">Tempo:</span>
                     <button type="button" class="seg-btn" data-mins="2">2 min</button>

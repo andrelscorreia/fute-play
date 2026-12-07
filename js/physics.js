@@ -34,43 +34,59 @@ export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake)
   const prevX = ball.x;
   const prevY = ball.y;
   const prevZ = ball.z;
+  ball.stealLockTimer = Math.max(0, (ball.stealLockTimer || 0) - dt);
 
-  // Efeito Magnus de curva nos chutes
-  const horizSpeed = Math.hypot(ball.vx, ball.vz);
-  if (horizSpeed > 1.0 && Math.abs(ball.spinY) > 0.05) {
-    const curveFactor = 0.18;
-    const ax = -ball.vz * ball.spinY * curveFactor;
-    const az = ball.vx * ball.spinY * curveFactor;
-    ball.vx += ax * dt;
-    ball.vz += az * dt;
+  if (
+    ball.carrier &&
+    (ball.carrier.state !== 'normal' ||
+      ball.carrier.y > 0.65 ||
+      ball.carrier.kickIgnoreBallTimer > 0)
+  ) {
+    ball.carrier = null;
   }
-  ball.spinY *= Math.exp(-1.15 * dt);
 
-  // Gravidade e movimento
-  ball.vy -= GRAVITY * dt;
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-  ball.z += ball.vz * dt;
+  const hasCarrier = Boolean(ball.carrier);
 
-  // Arrasto do ar
-  const airDrag = Math.exp(-0.32 * dt);
-  ball.vx *= airDrag;
-  ball.vz *= airDrag;
-
-  // Quique e atrito na grama
-  if (ball.y <= BALL_RADIUS) {
-    ball.y = BALL_RADIUS;
-    if (ball.vy < -1.4) {
-      audio.playBounce(Math.min(1, Math.abs(ball.vy) / 12));
+  if (!hasCarrier) {
+    // Efeito Magnus de curva nos chutes
+    const horizSpeed = Math.hypot(ball.vx, ball.vz);
+    if (horizSpeed > 1.0 && Math.abs(ball.spinY) > 0.05) {
+      const curveFactor = 0.18;
+      const ax = -ball.vz * ball.spinY * curveFactor;
+      const az = ball.vx * ball.spinY * curveFactor;
+      ball.vx += ax * dt;
+      ball.vz += az * dt;
     }
-    if (ball.vy < -0.75) {
-      ball.vy = -ball.vy * 0.68;
-    } else {
-      ball.vy = 0;
+    ball.spinY *= Math.exp(-1.15 * dt);
+
+    // Gravidade e movimento
+    ball.vy -= GRAVITY * dt;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.z += ball.vz * dt;
+
+    // Arrasto do ar
+    const airDrag = Math.exp(-0.32 * dt);
+    ball.vx *= airDrag;
+    ball.vz *= airDrag;
+
+    // Quique e atrito na grama
+    if (ball.y <= BALL_RADIUS) {
+      ball.y = BALL_RADIUS;
+      if (ball.vy < -1.4) {
+        audio.playBounce(Math.min(1, Math.abs(ball.vy) / 12));
+      }
+      if (ball.vy < -0.75) {
+        ball.vy = -ball.vy * 0.68;
+      } else {
+        ball.vy = 0;
+      }
+      const grassFriction = Math.exp(-1.55 * dt);
+      ball.vx *= grassFriction;
+      ball.vz *= grassFriction;
     }
-    const grassFriction = Math.exp(-1.55 * dt);
-    ball.vx *= grassFriction;
-    ball.vz *= grassFriction;
+  } else if (ball.y > BALL_RADIUS) {
+    ball.y = Math.max(BALL_RADIUS, ball.y - 6.0 * dt);
   }
 
   // Rotação visual da bola conforme rolagem + efeito
@@ -101,6 +117,7 @@ export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake)
           if (dot < 0) {
             ball.vx -= 1.78 * dot * nx;
             ball.vz -= 1.78 * dot * nz;
+            ball.carrier = null;
             audio.playPostHit();
             particles.spawnImpactSparks(px, ball.y, pz, 0xffffff, 14);
             onPostShake(0.35);
@@ -123,6 +140,7 @@ export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake)
         if (dot < 0) {
           ball.vx -= 1.78 * dot * nx;
           ball.vy -= 1.78 * dot * ny;
+          ball.carrier = null;
           audio.playPostHit();
           particles.spawnImpactSparks(px, PITCH.goalHeight, ball.z, 0xffffff, 14);
           onPostShake(0.35);
@@ -230,10 +248,12 @@ export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake)
   if (ball.z > PITCH.wallZ - BALL_RADIUS) {
     ball.z = PITCH.wallZ - BALL_RADIUS;
     ball.vz = -Math.abs(ball.vz) * 0.72;
+    ball.carrier = null;
     audio.playBounce(0.35);
   } else if (ball.z < -PITCH.wallZ + BALL_RADIUS) {
     ball.z = -PITCH.wallZ + BALL_RADIUS;
     ball.vz = Math.abs(ball.vz) * 0.72;
+    ball.carrier = null;
     audio.playBounce(0.35);
   }
 
@@ -242,10 +262,12 @@ export function stepBallPhysics(ball, dt, audio, particles, onGoal, onPostShake)
     if (ball.x > PITCH.wallX - BALL_RADIUS) {
       ball.x = PITCH.wallX - BALL_RADIUS;
       ball.vx = -Math.abs(ball.vx) * 0.72;
+      ball.carrier = null;
       audio.playBounce(0.35);
     } else if (ball.x < -PITCH.wallX + BALL_RADIUS) {
       ball.x = -PITCH.wallX + BALL_RADIUS;
       ball.vx = Math.abs(ball.vx) * 0.72;
+      ball.carrier = null;
       audio.playBounce(0.35);
     }
   }
@@ -277,6 +299,7 @@ export function stepPlayerPhysics(
 
   // Estado RAGDOLL (girando no ar e estatelado no chão por ~1,5s)
   if (player.state === 'ragdoll') {
+    if (ball.carrier === player) ball.carrier = null;
     player.vy -= GRAVITY * dt;
     player.x += player.vx * dt;
     player.y += player.vy * dt;
@@ -316,6 +339,7 @@ export function stepPlayerPhysics(
 
   // Levantando e balançando a cabeça
   if (player.state === 'getup') {
+    if (ball.carrier === player) ball.carrier = null;
     player.stateTimer -= dt;
     player.vx *= Math.exp(-8 * dt);
     player.vz *= Math.exp(-8 * dt);
@@ -328,6 +352,7 @@ export function stepPlayerPhysics(
 
   // Comemoração após gol
   if (player.state === 'celebrate') {
+    if (ball.carrier === player) ball.carrier = null;
     player.vx *= Math.exp(-5 * dt);
     player.vz *= Math.exp(-5 * dt);
     player.x += player.vx * dt;
@@ -352,6 +377,7 @@ export function stepPlayerPhysics(
     const bDist = Math.hypot(ball.x - player.x, ball.z - player.z);
     if (bDist < PLAYER_RADIUS + BALL_RADIUS + diveExtra && ball.y < diveH && player.kickIgnoreBallTimer <= 0) {
       const clearSign = player.team === 'blue' ? 1 : -1;
+      ball.carrier = null;
       ball.vx = clearSign * 14.5;
       ball.vz = (player.diveDir || (ball.z >= 0 ? 1 : -1)) * 7.5;
       ball.vy = 4.2;
@@ -373,6 +399,7 @@ export function stepPlayerPhysics(
 
   // Carrinho (Botão Y)
   if (player.state === 'slide') {
+    if (ball.carrier === player) ball.carrier = null;
     player.stateTimer -= dt;
     player.x += player.vx * dt;
     player.z += player.vz * dt;
@@ -383,24 +410,43 @@ export function stepPlayerPhysics(
       particles.spawnTurfBurst(player.x, 0, player.z, 2);
     }
 
-    // Verifica acerto em adversários durante carrinho
+    // Verifica acerto em adversários durante carrinho (derruba e arranca a bola!)
     for (const other of players) {
       if (other.team === player.team || other.state === 'ragdoll') continue;
       if (other.y > 0.68 || other.fintaTimer > 0) continue; // Pulo ou Finta esquivam!
       const d = Math.hypot(other.x - player.x, other.z - player.z);
       if (d < PLAYER_RADIUS * 2.15) {
+        if (ball.carrier === other) {
+          ball.carrier = null;
+          ball.stealLockTimer = 0.25;
+          other.kickIgnoreBallTimer = 0.5;
+          ball.vx = player.vx * 0.85;
+          ball.vz = player.vz * 0.85;
+          ball.vy = 2.4;
+        }
         triggerRagdoll(other, player.vx, player.vz, 11.5, audio, particles);
       }
     }
 
-    // Carrinho na bola
+    // Carrinho direto na bola (tira do pé de quem estiver dominando, a menos que esteja fintando)
     const bDist = Math.hypot(ball.x - player.x, ball.z - player.z);
-    if (bDist < PLAYER_RADIUS + BALL_RADIUS + 0.35 && ball.y < 1.0 && player.kickIgnoreBallTimer <= 0) {
+    if (
+      bDist < PLAYER_RADIUS + BALL_RADIUS + 0.42 &&
+      ball.y < 1.0 &&
+      player.kickIgnoreBallTimer <= 0 &&
+      (!ball.carrier || ball.carrier.team === player.team || ball.carrier.fintaTimer <= 0)
+    ) {
+      if (ball.carrier && ball.carrier !== player) {
+        ball.carrier.kickIgnoreBallTimer = 0.42;
+      }
+      ball.carrier = null;
+      ball.stealLockTimer = 0.24;
       const fx = Math.sin(player.facing);
       const fz = Math.cos(player.facing);
       ball.vx = fx * 15.0 + player.vx * 0.4;
       ball.vz = fz * 15.0 + player.vz * 0.4;
       ball.vy = 2.6;
+      ball.lastTouchedBy = player;
       player.kickIgnoreBallTimer = 0.25;
       audio.playKick(0.85);
     }
@@ -414,7 +460,7 @@ export function stepPlayerPhysics(
 
   // Ações do controle (A, B, X, Y) + Ponte do Goleiro
   const distToBall = Math.hypot(ball.x - player.x, ball.z - player.z);
-  const canTouchBall = distToBall < 1.55 && ball.y < 1.55;
+  const canTouchBall = ball.carrier === player || (distToBall < 1.55 && ball.y < 1.55);
   const enemyGoalX = (player.team === 'blue' ? 1 : -1) * PITCH.halfLength;
 
   if (input.dive && player.isKeeper && (player.diveCooldown || 0) <= 0) {
@@ -434,6 +480,7 @@ export function stepPlayerPhysics(
 
   // Botão Y: Carrinho / Empurrão
   if (input.tackle && player.tackleCooldown <= 0 && player.y <= 0.1) {
+    if (ball.carrier === player) ball.carrier = null;
     player.state = 'slide';
     player.stateTimer = 0.36;
     player.tackleCooldown = 1.1;
@@ -475,6 +522,8 @@ export function stepPlayerPhysics(
     const fLen = Math.hypot(aimX, aimZ) || 1;
 
     const shotPower = 23.5;
+    ball.carrier = null;
+    ball.stealLockTimer = 0.2;
     ball.vx = (aimX / fLen) * shotPower;
     ball.vz = (aimZ / fLen) * shotPower;
     ball.vy = 5.4 + Math.random() * 1.4;
@@ -493,7 +542,7 @@ export function stepPlayerPhysics(
   // Botão B: Passe curto (perto da bola) ou Pulo (longe da bola)
   if (input.pass) {
     if (canTouchBall) {
-      const mate = players.find((p) => p.team === player.team && p.slotIndex !== player.slotIndex);
+      const mate = players.find((p) => !p.isKeeper && p.team === player.team && p.slotIndex !== player.slotIndex);
       let passX = Math.sin(player.facing);
       let passZ = Math.cos(player.facing);
 
@@ -506,6 +555,8 @@ export function stepPlayerPhysics(
       }
       const pLen = Math.hypot(passX, passZ) || 1;
       const passSpeed = 14.2;
+      ball.carrier = null;
+      ball.stealLockTimer = 0.18;
       ball.vx = (passX / pLen) * passSpeed;
       ball.vz = (passZ / pLen) * passSpeed;
       ball.vy = 2.0;
@@ -518,6 +569,7 @@ export function stepPlayerPhysics(
       audio.playKick(0.8);
     } else if (player.y <= 0.05) {
       // Pulo arcade
+      if (ball.carrier === player) ball.carrier = null;
       player.vy = 8.4;
       audio.playDribbleDash();
     }
@@ -576,6 +628,7 @@ export function stepPlayerPhysics(
     if (player.isKeeper && horizDist < minDist + saveExtra && ball.y < saveH) {
       const clearSign = player.team === 'blue' ? 1 : -1;
       const flank = ball.z >= 0 ? 1 : -1;
+      ball.carrier = null;
       ball.vx = clearSign * Math.max(12.0, ballSpeed * 0.65);
       ball.vz = flank * (4.5 + Math.random() * 3.5);
       ball.vy = Math.max(3.2, ball.vy * 0.5);
@@ -598,10 +651,12 @@ export function stepPlayerPhysics(
       ball.y >= player.y + 0.95 &&
       ball.y <= player.y + 1.95 &&
       ballSpeed > 13.0 &&
-      ball.lastTouchedBy !== player
+      ball.lastTouchedBy !== player &&
+      ball.carrier !== player
     ) {
       const bvx = ball.vx;
       const bvz = ball.vz;
+      ball.carrier = null;
       ball.vx = -bvx * 0.45;
       ball.vz = -bvz * 0.45;
       ball.vy = Math.max(3.0, ball.vy * 0.5);
@@ -609,22 +664,57 @@ export function stepPlayerPhysics(
       return;
     }
 
-    // Condução suave no pé
-    if (horizDist < minDist && ball.y < player.y + 1.15) {
-      const nx = horizDist > 0.001 ? dx / horizDist : Math.sin(player.facing);
-      const nz = horizDist > 0.001 ? dz / horizDist : Math.cos(player.facing);
-      ball.x = player.x + nx * (minDist + 0.03);
-      ball.z = player.z + nz * (minDist + 0.03);
-
-      const carrySpeed = Math.max(4.0, Math.hypot(player.vx, player.vz) * 1.12);
-      ball.vx = nx * carrySpeed + player.vx * 0.45;
-      ball.vz = nz * carrySpeed + player.vz * 0.45;
-      ball.lastTouchedBy = player;
+    // Domínio firme no pé + disputa de bola no corpo a corpo
+    if (!player.isKeeper) {
+      if (ball.carrier === player) {
+        const carryDist = minDist + 0.06;
+        const fx = Math.sin(player.facing);
+        const fz = Math.cos(player.facing);
+        const targetX = player.x + fx * carryDist;
+        const targetZ = player.z + fz * carryDist;
+        const followT = Math.min(1, dt * 22);
+        ball.x += (targetX - ball.x) * followT;
+        ball.z += (targetZ - ball.z) * followT;
+        ball.y = Math.max(BALL_RADIUS, ball.y + (BALL_RADIUS - ball.y) * Math.min(1, dt * 14));
+        ball.vx = player.vx;
+        ball.vz = player.vz;
+        ball.vy = 0;
+        ball.spinY = 0;
+        ball.lastTouchedBy = player;
+      } else if (
+        !ball.carrier &&
+        horizDist < minDist + 0.14 &&
+        ball.y < player.y + 1.05 &&
+        player.y <= 0.45 &&
+        (ballSpeed < 18.0 || ball.y < 0.78)
+      ) {
+        ball.carrier = player;
+        ball.stealLockTimer = 0.14;
+        ball.vy = Math.min(ball.vy, 0.8);
+        ball.spinY = 0;
+        ball.lastTouchedBy = player;
+      } else if (
+        ball.carrier &&
+        ball.carrier.team !== player.team &&
+        horizDist < minDist + 0.05 &&
+        ball.y < player.y + 1.0 &&
+        ball.carrier.fintaTimer <= 0 &&
+        (ball.stealLockTimer || 0) <= 0
+      ) {
+        // Desarme direto no pé de quem está conduzindo (a finta protege a bola!)
+        const prevCarrier = ball.carrier;
+        prevCarrier.kickIgnoreBallTimer = 0.34;
+        ball.carrier = player;
+        ball.stealLockTimer = 0.30;
+        ball.lastTouchedBy = player;
+        audio.playKick(0.45);
+        particles.spawnTurfBurst(ball.x, 0, ball.z, 4);
+      }
     }
   }
 }
 
-export function resolvePlayerCollisions(players, audio, particles) {
+export function resolvePlayerCollisions(players, audio, particles, ball = null) {
   const minDist = PLAYER_RADIUS * 2;
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
@@ -642,7 +732,7 @@ export function resolvePlayerCollisions(players, audio, particles) {
         b.x += nx * overlap;
         b.z += nz * overlap;
 
-        // Trombada forte entre adversários derruba quem estiver mais lento!
+        // Trombada entre adversários: tira a bola do pé ou derruba em ragdoll!
         if (
           a.team !== b.team &&
           a.state === 'normal' &&
@@ -654,6 +744,13 @@ export function resolvePlayerCollisions(players, audio, particles) {
           if (impact > 11.2) {
             const spdA = Math.hypot(a.vx, a.vz);
             const spdB = Math.hypot(b.vx, b.vz);
+            if (ball && (ball.carrier === a || ball.carrier === b)) {
+              ball.carrier = null;
+              ball.stealLockTimer = 0.25;
+              ball.vx += nx * 4.5;
+              ball.vz += nz * 4.5;
+              ball.vy = Math.max(ball.vy, 2.2);
+            }
             if (spdA > spdB + 1.5 && b.fintaTimer <= 0) {
               triggerRagdoll(b, nx, nz, 9.0, audio, particles);
             } else if (spdB > spdA + 1.5 && a.fintaTimer <= 0) {
@@ -662,6 +759,25 @@ export function resolvePlayerCollisions(players, audio, particles) {
               // Os dois caem numa trombada épica!
               triggerRagdoll(a, -nx, -nz, 7.5, audio, particles);
               triggerRagdoll(b, nx, nz, 7.5, audio, particles);
+            }
+          } else if (
+            ball &&
+            impact > 5.0 &&
+            (ball.carrier === a || ball.carrier === b) &&
+            (ball.stealLockTimer || 0) <= 0
+          ) {
+            const carrier = ball.carrier;
+            const challenger = carrier === a ? b : a;
+            if (carrier.fintaTimer <= 0) {
+              const pushSign = carrier === a ? -1 : 1;
+              carrier.kickIgnoreBallTimer = 0.34;
+              ball.carrier = null;
+              ball.stealLockTimer = 0.26;
+              ball.vx = pushSign * nx * 6.5 + challenger.vx * 0.4;
+              ball.vz = pushSign * nz * 6.5 + challenger.vz * 0.4;
+              ball.vy = 1.6;
+              audio.playKick(0.5);
+              particles.spawnImpactSparks(ball.x, ball.y, ball.z, 0xfacc15, 5);
             }
           }
         }
