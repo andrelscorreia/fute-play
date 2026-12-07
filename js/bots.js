@@ -21,66 +21,105 @@ export function computeBotInput(player, players, ball, dt) {
   const ownGoalX = -attackSign * PITCH.halfLength;
 
   // Encontra o companheiro de time
-  const teammate = players.find((p) => p.team === player.team && p.slotIndex !== player.slotIndex);
+  const teammate = players.find((p) => !p.isKeeper && p.team === player.team && p.slotIndex !== player.slotIndex);
   const myDistToBall = Math.hypot(ball.x - player.x, ball.z - player.z);
   const mateDistToBall = teammate ? Math.hypot(ball.x - teammate.x, ball.z - teammate.z) : 999;
 
-  // Define papel dinâmico: quem está mais perto (ou de pé) vai na bola, o outro cobre/apoia
+  // Define papel dinâmico: quem está com a bola ou mais perto vai na bola, o outro apoia
   const mateDisabled = teammate && (teammate.state === 'ragdoll' || teammate.state === 'getup');
-  const isChaser = mateDisabled || myDistToBall <= mateDistToBall + 0.6;
+  const isCarrying = ball.carrier === player;
+  const isChaser = isCarrying || mateDisabled || myDistToBall <= mateDistToBall + 0.6;
 
   let targetX = ball.x;
   let targetZ = ball.z;
 
-  if (isChaser) {
-    // Alinha ligeiramente atrás da bola em relação ao gol adversário
-    const toGoalX = enemyGoalX - ball.x;
-    const toGoalZ = 0 - ball.z;
-    const len = Math.hypot(toGoalX, toGoalZ) || 1;
-    const behindOffset = myDistToBall > 1.6 ? 0.75 : 0.35;
+  const nearestEnemy = players
+    .filter((p) => !p.isKeeper && p.team !== player.team && p.state !== 'ragdoll')
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - player.x, a.z - player.z) -
+        Math.hypot(b.x - player.x, b.z - player.z)
+    )[0];
 
-    targetX = ball.x - (toGoalX / len) * behindOffset;
-    targetZ = ball.z - (toGoalZ / len) * behindOffset;
+  if (isCarrying) {
+    // Com a bola dominada no pé: avança diretamente para o gol adversário!
+    targetX = enemyGoalX;
+    targetZ = 0;
 
-    // Ações ofensivas quando perto da bola
+    // Desvia levemente para o lado oposto do marcador próximo
+    if (nearestEnemy) {
+      const enemyDist = Math.hypot(nearestEnemy.x - player.x, nearestEnemy.z - player.z);
+      const enemyInFront = (nearestEnemy.x - player.x) * attackSign > -0.2;
+      if (enemyDist < 3.6 && enemyInFront) {
+        const dodgeDir = player.z >= nearestEnemy.z ? 1 : -1;
+        targetZ = Math.max(-PITCH.halfWidth + 1.8, Math.min(PITCH.halfWidth - 1.8, player.z + dodgeDir * 4.0));
+      }
+    }
+
+    const distToEnemyGoal = Math.hypot(enemyGoalX - player.x, player.z);
+    const distFromOwnGoal = (player.x - ownGoalX) * attackSign;
+
+    // Perto do próprio gol e pressionado ou virado para trás: dá chutão para frente (nunca gol contra)
+    if (distFromOwnGoal < 4.5 && (Math.sin(player.facing) * attackSign < 0 || (nearestEnemy && Math.hypot(nearestEnemy.x - player.x, nearestEnemy.z - player.z) < 2.6))) {
+      input.shoot = true;
+    } else if (distToEnemyGoal < 14.0 && (enemyGoalX - player.x) * attackSign > 1.5) {
+      if (Math.random() < dt * 7.5) {
+        input.shoot = true;
+      }
+    } else if (nearestEnemy) {
+      const enemyDist = Math.hypot(nearestEnemy.x - player.x, nearestEnemy.z - player.z);
+      if (teammate && !mateDisabled && enemyDist < 2.2 && (teammate.x - player.x) * attackSign > 0.5) {
+        if (Math.random() < dt * 4.5) {
+          input.pass = true;
+        }
+      } else if (enemyDist < 1.9 && Math.random() < dt * 2.8) {
+        input.finta = true;
+      }
+    }
+  } else if (isChaser) {
+    // Verifica se o bot está à frente da bola (mais perto do gol adversário do que a bola)
+    const isAheadOfBall = (ball.x - player.x) * attackSign > 0.15;
+
+    if (isAheadOfBall && Math.abs(player.z - ball.z) < 1.45) {
+      // Contorna a bola pela lateral para nunca empurrá-la contra o próprio gol!
+      let sideSign = player.z >= ball.z ? 1 : -1;
+      if (ball.z > PITCH.halfWidth - 2.4) sideSign = -1;
+      if (ball.z < -PITCH.halfWidth + 2.4) sideSign = 1;
+      targetX = ball.x - attackSign * 1.25;
+      targetZ = ball.z + sideSign * 1.75;
+    } else {
+      // Alinha atrás da bola em relação ao gol adversário
+      const toGoalX = enemyGoalX - ball.x;
+      const toGoalZ = 0 - ball.z;
+      const len = Math.hypot(toGoalX, toGoalZ) || 1;
+      const behindOffset = myDistToBall > 1.6 ? 0.8 : 0.35;
+
+      targetX = ball.x - (toGoalX / len) * behindOffset;
+      targetZ = ball.z - (toGoalZ / len) * behindOffset;
+    }
+
+    // Ações ofensivas / defensivas quando perto da bola
     if (myDistToBall < 1.45 && ball.y < 1.3) {
       const distToEnemyGoal = Math.hypot(enemyGoalX - player.x, player.z);
+      const ballNearOwnGoal = (ball.x - ownGoalX) * attackSign < 4.5;
 
-      // Chuta ao gol se estiver na zona de finalização
-      if (distToEnemyGoal < 14.5 && (enemyGoalX - player.x) * attackSign > 1.5) {
+      if (ballNearOwnGoal) {
+        // Bola perigosa na própria área: afasta para o ataque
+        input.shoot = true;
+      } else if (distToEnemyGoal < 14.0 && (enemyGoalX - player.x) * attackSign > 1.5 && !isAheadOfBall) {
         if (Math.random() < dt * 7.5) {
           input.shoot = true;
         }
-      } else if (teammate && !mateDisabled) {
-        // Verifica se há marcador na frente e passa para o companheiro bem posicionado
-        const nearestEnemy = players
-          .filter((p) => p.team !== player.team && p.state !== 'ragdoll')
-          .sort(
-            (a, b) =>
-              Math.hypot(a.x - player.x, a.z - player.z) -
-              Math.hypot(b.x - player.x, b.z - player.z)
-          )[0];
-
-        if (nearestEnemy) {
-          const enemyDist = Math.hypot(nearestEnemy.x - player.x, nearestEnemy.z - player.z);
-          if (enemyDist < 2.2 && (teammate.x - player.x) * attackSign > -1.0) {
-            if (Math.random() < dt * 4.5) {
-              input.pass = true;
-            }
-          } else if (enemyDist < 1.9 && Math.random() < dt * 2.5) {
-            input.finta = true;
-          }
-        }
       }
     } else if (myDistToBall < 3.4 && myDistToBall > 1.3 && player.tackleCooldown <= 0) {
-      // Tenta carrinho se um adversário estiver carregando a bola perto
+      // Tenta carrinho se um adversário estiver carregando a bola perto (evita dar carrinho rumo ao próprio gol com a bola na frente)
       const carrier = players.find(
         (p) =>
           p.team !== player.team &&
           p.state !== 'ragdoll' &&
           Math.hypot(p.x - ball.x, p.z - ball.z) < 1.3
       );
-      if (carrier && Math.random() < dt * 1.4) {
+      if (carrier && !isAheadOfBall && Math.random() < dt * 1.4) {
         input.tackle = true;
       }
     }
@@ -100,7 +139,7 @@ export function computeBotInput(player, players, ball, dt) {
   const diffZ = targetZ - player.z;
   const dist = Math.hypot(diffX, diffZ);
 
-  if (dist > 0.28) {
+  if (dist > 0.25) {
     input.dx = diffX / dist;
     input.dz = diffZ / dist;
   }
