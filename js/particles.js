@@ -7,13 +7,25 @@ export class ParticleSystem {
     this.materials = new Map();
     this.maxParticles = 90;
     this.lowQuality = false;
+    this.disabled = false;
     this.group = new THREE.Group();
     scene.add(this.group);
   }
 
+  setQuality(tier) {
+    this.disabled = tier === 'ultra';
+    this.lowQuality = tier === 'light' || tier === 'ultra';
+    this.maxParticles = this.disabled ? 0 : this.lowQuality ? 32 : 90;
+    if (this.disabled && this.particles.length > 0) {
+      for (let i = 0; i < this.particles.length; i++) {
+        this.group.remove(this.particles[i].mesh);
+      }
+      this.particles.length = 0;
+    }
+  }
+
   setLowQuality(enabled) {
-    this.lowQuality = Boolean(enabled);
-    this.maxParticles = this.lowQuality ? 32 : 90;
+    this.setQuality(enabled ? 'light' : 'normal');
   }
 
   getMaterial(color) {
@@ -26,6 +38,7 @@ export class ParticleSystem {
   }
 
   pushParticle(p) {
+    if (this.disabled) return;
     if (this.particles.length >= this.maxParticles) {
       const oldest = this.particles.shift();
       if (oldest) this.group.remove(oldest.mesh);
@@ -35,6 +48,7 @@ export class ParticleSystem {
   }
 
   spawnTurfBurst(x, y, z, count = 10) {
+    if (this.disabled) return;
     const n = this.lowQuality ? Math.max(2, Math.ceil(count * 0.4)) : count;
     const colors = [0x22c55e, 0x15803d, 0x854d0e];
     for (let i = 0; i < n; i++) {
@@ -59,6 +73,7 @@ export class ParticleSystem {
   }
 
   spawnImpactSparks(x, y, z, color = 0xfacc15, count = 12) {
+    if (this.disabled) return;
     const n = this.lowQuality ? Math.max(3, Math.ceil(count * 0.45)) : count;
     const mat = this.getMaterial(color);
     for (let i = 0; i < n; i++) {
@@ -83,6 +98,7 @@ export class ParticleSystem {
   }
 
   spawnGoalConfetti(x, z, team) {
+    if (this.disabled) return;
     const n = this.lowQuality ? 20 : 45;
     const palette =
       team === 'blue'

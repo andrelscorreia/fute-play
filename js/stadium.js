@@ -11,6 +11,8 @@ export { PITCH };
 export function buildStadium(scene, renderer) {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const group = new THREE.Group();
+  const decorGroup = new THREE.Group();
+  group.add(decorGroup);
 
   // 1. Gramado externo amplo (evita cenário flutuando no vazio)
   const outerApronGeo = new THREE.PlaneGeometry(110, 80);
@@ -23,7 +25,7 @@ export function buildStadium(scene, renderer) {
   outerApron.rotation.x = -Math.PI / 2;
   outerApron.position.y = -0.025;
   outerApron.receiveShadow = true;
-  group.add(outerApron);
+  decorGroup.add(outerApron);
 
   // Pista escura ao redor do campo
   const trackGeo = new THREE.PlaneGeometry(58, 38);
@@ -244,7 +246,7 @@ export function buildStadium(scene, renderer) {
     const tier = new THREE.Mesh(northTierGeo, tierMaterials[t % tierMaterials.length]);
     tier.position.set(0, 0.55 + t * 1.1, -17.0 - t * 2.1);
     tier.receiveShadow = true;
-    group.add(tier);
+    decorGroup.add(tier);
   }
 
   // Arquibancadas Laterais (Leste e Oeste)
@@ -253,7 +255,7 @@ export function buildStadium(scene, renderer) {
       const tier = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 32), standMat);
       tier.position.set(side * (27.5 + t * 2.1), 0.55 + t * 1.1, -1);
       tier.receiveShadow = true;
-      group.add(tier);
+      decorGroup.add(tier);
     }
   });
 
@@ -316,7 +318,7 @@ export function buildStadium(scene, renderer) {
   crowdMesh.instanceMatrix.needsUpdate = true;
   if (crowdMesh.instanceColor) crowdMesh.instanceColor.needsUpdate = true;
   crowdMesh.computeBoundingSphere();
-  group.add(crowdMesh);
+  decorGroup.add(crowdMesh);
 
   // 7. Torres de iluminação nos 4 cantos do estádio
   const pylonMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
@@ -348,17 +350,24 @@ export function buildStadium(scene, renderer) {
     head.add(bulbs);
 
     tower.position.set(tx, 0, tz);
-    group.add(tower);
+    decorGroup.add(tower);
   });
 
   scene.add(group);
 
   let lastCrowdUpdate = -1;
   let wasCelebrating = false;
+  let ultraLight = false;
 
   return {
     goalPosts,
+    setUltraLight(enabled) {
+      ultraLight = Boolean(enabled);
+      decorGroup.visible = !ultraLight;
+    },
     update(time, celebrateBoost) {
+      if (ultraLight) return;
+
       // Bandeirinhas balançando
       for (let i = 0; i < flags.length; i++) {
         flags[i].rotation.y = Math.sin(time * 5.2 + i * 1.3) * 0.25;
