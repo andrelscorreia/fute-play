@@ -384,7 +384,7 @@ export function stepPlayerPhysics(
       ball.spinY = 0;
       ball.lastTouchedBy = player;
       player.kickIgnoreBallTimer = 0.35;
-      audio.playSave?.();
+      if (audio && audio.playSave) audio.playSave();
       particles.spawnImpactSparks(ball.x, ball.y, ball.z, 0xffffff, 12);
     }
 
@@ -490,7 +490,7 @@ export function stepPlayerPhysics(
     player.facing = Math.atan2(fx, fz);
     player.vx = (fx / len) * 15.5;
     player.vz = (fz / len) * 15.5;
-    onStatEvent?.(player.team, 'tackles');
+    if (onStatEvent) onStatEvent(player.team, 'tackles');
     particles.spawnTurfBurst(player.x, 0, player.z, 8);
     audio.playDribbleDash();
   }
@@ -534,7 +534,7 @@ export function stepPlayerPhysics(
     player.kickAnim = 0.25;
     player.kickIgnoreBallTimer = 0.24;
     player.facing = Math.atan2(aimX, aimZ);
-    onStatEvent?.(player.team, 'shots');
+    if (onStatEvent) onStatEvent(player.team, 'shots');
     audio.playKick(1.25);
     particles.spawnImpactSparks(ball.x, ball.y, ball.z, 0xffffff, 7);
   }
@@ -635,7 +635,7 @@ export function stepPlayerPhysics(
       ball.spinY = 0;
       ball.lastTouchedBy = player;
       player.kickIgnoreBallTimer = 0.3;
-      audio.playSave?.();
+      if (audio && audio.playSave) audio.playSave();
       particles.spawnImpactSparks(ball.x, ball.y, ball.z, 0xffffff, 10);
 
       // Chute foguete na cabeça do goleiro ainda pode derrubá-lo após defender!

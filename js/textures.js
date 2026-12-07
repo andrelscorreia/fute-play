@@ -1,4 +1,9 @@
-import * as THREE from 'three';
+const THREE = window.THREE;
+
+function applySRGB(tex) {
+  if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  else if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+}
 
 export function createPitchTexture(anisotropy = 4) {
   const canvas = document.createElement('canvas');
@@ -116,7 +121,7 @@ export function createPitchTexture(anisotropy = 4) {
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  applySRGB(tex);
   tex.anisotropy = anisotropy;
   tex.needsUpdate = true;
   return tex;
@@ -169,7 +174,7 @@ export function createBallTexture(anisotropy = 4) {
   }
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  applySRGB(tex);
   tex.anisotropy = anisotropy;
   tex.needsUpdate = true;
   return tex;
@@ -211,7 +216,7 @@ export function createJerseyTexture(number, teamColor, accentColor, anisotropy =
   });
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  applySRGB(tex);
   tex.anisotropy = anisotropy;
   tex.needsUpdate = true;
   return tex;
@@ -241,7 +246,7 @@ export function createNetTexture(anisotropy = 4) {
   }
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  applySRGB(tex);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(6, 3);
@@ -270,7 +275,7 @@ export function createAdBoardTexture(text, bgColor, textColor, anisotropy = 4) {
   ctx.fillText(text, 256, 49);
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  applySRGB(tex);
   tex.anisotropy = anisotropy;
   tex.needsUpdate = true;
   return tex;
@@ -303,7 +308,16 @@ export function createPlayerBadgeTexture(label, bgHex) {
 
   ctx.fillStyle = bgHex;
   ctx.beginPath();
-  ctx.roundRect(10, 8, 108, 40, 10);
+  ctx.moveTo(20, 8);
+  ctx.lineTo(108, 8);
+  ctx.arcTo(118, 8, 118, 18, 10);
+  ctx.lineTo(118, 38);
+  ctx.arcTo(118, 48, 108, 48, 10);
+  ctx.lineTo(20, 48);
+  ctx.arcTo(10, 48, 10, 38, 10);
+  ctx.lineTo(10, 18);
+  ctx.arcTo(10, 8, 20, 8, 10);
+  ctx.closePath();
   ctx.fill();
 
   ctx.strokeStyle = '#ffffff';
@@ -317,7 +331,7 @@ export function createPlayerBadgeTexture(label, bgHex) {
   ctx.fillText(label, 64, 29);
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  applySRGB(tex);
   tex.needsUpdate = true;
   return tex;
 }

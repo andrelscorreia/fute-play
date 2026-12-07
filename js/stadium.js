@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+const THREE = window.THREE;
 import {
   createPitchTexture,
   createNetTexture,
@@ -317,7 +317,7 @@ export function buildStadium(scene, renderer) {
   });
   crowdMesh.instanceMatrix.needsUpdate = true;
   if (crowdMesh.instanceColor) crowdMesh.instanceColor.needsUpdate = true;
-  crowdMesh.computeBoundingSphere();
+  if (typeof crowdMesh.computeBoundingSphere === 'function') crowdMesh.computeBoundingSphere();
   decorGroup.add(crowdMesh);
 
   // 7. Torres de iluminação nos 4 cantos do estádio

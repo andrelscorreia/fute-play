@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const THREE = window.THREE;
 import { RetroAudio } from './audio.js';
 import { createBallTexture, createContactShadowTexture } from './textures.js';
 import { buildStadium, PITCH } from './stadium.js';
@@ -20,14 +19,18 @@ const isPreviewMode = new URLSearchParams(window.location.search).get('preview')
 const isSoftwareGl = (() => {
   try {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2');
+    const gl =
+      canvas.getContext('webgl2') ||
+      canvas.getContext('webgl') ||
+      canvas.getContext('experimental-webgl');
     if (!gl) return true;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param));
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    const loseCtx = gl.getExtension('WEBGL_lose_context');
+    if (loseCtx && loseCtx.loseContext) loseCtx.loseContext();
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
+  } catch (err) {
     return false;
   }
 })();
@@ -95,21 +98,21 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(computeTargetPixelRatio('normal'));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+} else if (THREE.sRGBEncoding) {
+  renderer.outputEncoding = THREE.sRGBEncoding;
+}
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 mountEl.appendChild(renderer.domElement);
 
-// Environment Map Procedural (RoomEnvironment)
-const pmremGenerator = new THREE.PMREMGenerator(renderer);
-const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environment = envTexture;
-pmremGenerator.dispose();
+const envTexture = null;
 
 // Iluminação de estádio (Key Light quente com sombras + HemisphereLight fria + Rim Light)
-const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x14532d, 0.85);
+const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x14532d, 1.05);
 scene.add(hemiLight);
 
 const keyLight = new THREE.DirectionalLight(0xfff5e0, 2.2);
@@ -393,13 +396,14 @@ function updateSlotUI(slotIdx) {
 }
 
 function initPeerHost() {
+  const code = generateRoomCode();
+  updateQrAndRoomUI(code);
+
   if (typeof window.Peer === 'undefined') {
     peerStatusText.textContent = 'PeerJS indisponível (modo teclado/bot)';
     return;
   }
 
-  const code = generateRoomCode();
-  updateQrAndRoomUI(code);
   peerStatusText.textContent = 'Conectando servidor PeerJS...';
 
   const peer = new window.Peer(`${PEER_PREFIX}${code}`, {
@@ -427,7 +431,8 @@ function initPeerHost() {
 
   peer.on('connection', (conn) => {
     const allowedSlots = getActiveSlotIndices();
-    const assignedSlot = allowedSlots.find((s) => connectedPeers[s] === null) ?? -1;
+    const foundSlot = allowedSlots.find((s) => connectedPeers[s] === null);
+    const assignedSlot = foundSlot !== undefined ? foundSlot : -1;
     if (assignedSlot === -1) {
       const maxCount = allowedSlots.length;
       conn.on('open', () => {
@@ -736,7 +741,8 @@ function finishMatch() {
 // Eventos dos botões da UI
 function applyKeeperDifficulty(diff) {
   state.keeperDifficulty = diff;
-  const label = KEEPER_PROFILES[diff]?.label || 'Médio';
+  const profile = KEEPER_PROFILES[diff];
+  const label = profile ? profile.label : 'Médio';
   if (keeperDiffBtn) {
     keeperDiffBtn.textContent = diff === 'off' ? 'Sem Goleiro' : `Goleiro: ${label}`;
   }
@@ -805,7 +811,7 @@ function applyQualityMode(mode, autoTier = 0, persist = true) {
   scene.fog = isLightOrUltra ? null : SCENE_FOG;
   scene.environment = isLightOrUltra ? null : envTexture;
   rimLight.visible = !isUltra;
-  hemiLight.intensity = isUltra ? 1.25 : 0.85;
+  hemiLight.intensity = isUltra ? 1.35 : 1.05;
   keyLight.intensity = isUltra ? 1.65 : 2.2;
 
   stadium.setUltraLight(isUltra);
@@ -814,7 +820,7 @@ function applyQualityMode(mode, autoTier = 0, persist = true) {
   if (persist) {
     try {
       localStorage.setItem('futeplay_quality', mode);
-    } catch {
+    } catch (err) {
       // ignora armazenamento bloqueado em TV
     }
   }
@@ -904,7 +910,7 @@ try {
   if (savedQuality && ['auto', 'normal', 'light', 'ultra'].includes(savedQuality)) {
     applyQualityMode(savedQuality, 0, false);
   }
-} catch {
+} catch (err) {
   // ignora
 }
 
@@ -941,7 +947,7 @@ copyLinkBtn.addEventListener('click', async () => {
     setTimeout(() => {
       copyLinkBtn.textContent = 'Copiar Link';
     }, 1800);
-  } catch {
+  } catch (err) {
     copyLinkBtn.textContent = `Sala: ${currentRoomCode}`;
   }
 });
@@ -1064,6 +1070,10 @@ let frameId = 0;
 
 function afterDraw(cb) {
   const gl = renderer.getContext();
+  if (!gl || typeof gl.fenceSync !== 'function') {
+    frameId = window.setTimeout(cb, 80);
+    return;
+  }
   const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
   const poll = () => {
