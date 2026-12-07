@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Super Pelada 3D — Futebol Arcade 2v2</title>
+    <meta
+      name="description"
+      content="Jogo 3D de futebol arcade 2 contra 2 com Three.js, física com tombos cômicos e controles no celular via QR Code com visual de SNES."
+    />
+    <meta property="og:title" content="Super Pelada 3D — Futebol Arcade 2v2" />
+    <meta
+      property="og:description"
+      content="Jogo 3D de futebol arcade 2 contra 2 com Three.js e controles no celular via QR Code."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+
+    <style>
+      :root {
+        --bg-deep: #091224;
+        --surface: rgba(13, 22, 42, 0.93);
+        --border-subtle: rgba(255, 255, 255, 0.12);
+        --blue-team: #2563eb;
+        --blue-glow: rgba(59, 130, 246, 0.35);
+        --red-team: #dc2626;
+        --red-glow: rgba(239, 68, 68, 0.35);
+        --gold: #facc15;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-deep);
+        color: #f8fafc;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #canvas-mount {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+      }
+
+      .hud-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+      }
+
+      .interactive {
+        pointer-events: auto;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      /* Placar Digital no Topo */
+      .scoreboard-wrap {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        background: rgba(10, 17, 34, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 12px;
+        padding: 6px 14px;
+        gap: 14px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+
+      .team-score-block {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .team-bar {
+        width: 5px;
+        height: 30px;
+        border-radius: 3px;
+      }
+      .team-bar.blue {
+        background: #3b82f6;
+      }
+      .team-bar.red {
+        background: #ef4444;
+      }
+
+      .team-name {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+
+      .score-digit {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 28px;
+        font-weight: 700;
+        min-width: 28px;
+        text-align: center;
+        color: #ffffff;
+      }
+
+      .clock-box {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--gold);
+        padding: 4px 12px;
+        border-left: 1px solid rgba(255, 255, 255, 0.12);
+        border-right: 1px solid rgba(255, 255, 255, 0.12);
+        white-space: nowrap;
+      }
+
+      /* Banner de Gol */
+      .goal-banner {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(1);
+        background: rgba(9, 15, 30, 0.95);
+        border: 2px solid var(--gold);
+        border-radius: 16px;
+        padding: 22px 48px;
+        text-align: center;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+        animation: goalPop 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes goalPop {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -50%) scale(0.75);
+        }
+        100% {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1);
+        }
+      }
+
+      .goal-title {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 68px;
+        font-weight: 900;
+        line-height: 1;
+        color: var(--gold);
+        letter-spacing: 0.05em;
+      }
+
+      .goal-sub {
+        margin-top: 8px;
+        font-size: 18px;
+        font-weight: 700;
+        color: #e2e8f0;
+      }
+
+      /* Tela Inicial (Lobby QR Code) */
+      .overlay-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(7, 13, 27, 0.72);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .lobby-card {
+        width: 100%;
+        max-width: 1040px;
+        background: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 20px;
+        padding: 28px 32px;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      }
+
+      .lobby-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .lobby-title {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 40px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        line-height: 1;
+        color: #ffffff;
+      }
+
+      .lobby-subtitle {
+        font-size: 14px;
+        color: #94a3b8;
+      }
+
+      .lobby-grid {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 32px;
+        margin-top: 24px;
+        align-items: stretch;
+      }
+
+      @media (max-width: 860px) {
+        .lobby-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .qr-panel {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 16px;
+        padding: 22px;
+        text-align: center;
+      }
+
+      .qr-frame {
+        background: #ffffff;
+        padding: 14px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 228px;
+        min-height: 228px;
+      }
+
+      .room-code-label {
+        margin-top: 16px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #94a3b8;
+        letter-spacing: 0.06em;
+      }
+
+      .room-code-digits {
+        margin-top: 4px;
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 38px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        color: var(--gold);
+      }
+
+      .qr-help {
+        margin-top: 8px;
+        font-size: 13px;
+        color: #cbd5e1;
+        line-height: 1.45;
+      }
+
+      .qr-actions {
+        margin-top: 12px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .link-btn {
+        font-size: 12px;
+        font-weight: 600;
+        color: #93c5fd;
+        background: rgba(37, 99, 235, 0.16);
+        border: 1px solid rgba(59, 130, 246, 0.32);
+        border-radius: 8px;
+        padding: 7px 12px;
+        text-decoration: none;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease;
+      }
+      .link-btn:hover {
+        background: rgba(37, 99, 235, 0.28);
+      }
+
+      .slots-panel {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .teams-columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+
+      .team-col-title {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 20px;
+        font-weight: 800;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .team-col-title.blue {
+        color: #60a5fa;
+      }
+      .team-col-title.red {
+        color: #f87171;
+      }
+
+      .player-slot {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(15, 23, 42, 0.72);
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .player-slot.connected.blue {
+        border-color: #3b82f6;
+        background: rgba(30, 58, 138, 0.55);
+        box-shadow: 0 0 22px var(--blue-glow);
+      }
+
+      .player-slot.connected.red {
+        border-color: #ef4444;
+        background: rgba(127, 29, 29, 0.55);
+        box-shadow: 0 0 22px var(--red-glow);
+      }
+
+      .slot-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .slot-name {
+        font-size: 16px;
+        font-weight: 700;
+        color: #ffffff;
+      }
+
+      .slot-status {
+        font-size: 13px;
+        font-weight: 700;
+        color: #94a3b8;
+      }
+
+      .player-slot.connected .slot-status {
+        color: #4ade80;
+      }
+
+      .slot-sub {
+        margin-top: 4px;
+        font-size: 12px;
+        color: #94a3b8;
+      }
+
+      .match-controls {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        padding-top: 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        flex-wrap: wrap;
+      }
+
+      .options-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .duration-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .duration-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: #cbd5e1;
+        min-width: 56px;
+      }
+
+      .seg-btn {
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        color: #cbd5e1;
+        padding: 7px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .seg-btn.active {
+        background: #facc15;
+        color: #0f172a;
+        border-color: #facc15;
+      }
+
+      .primary-btn {
+        background: #22c55e;
+        color: #052e16;
+        border: none;
+        border-radius: 12px;
+        padding: 14px 28px;
+        font-size: 16px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 0.12s ease, background 0.15s ease;
+      }
+
+      .primary-btn:hover {
+        background: #4ade80;
+      }
+      .primary-btn:active {
+        transform: scale(0.98);
+      }
+
+      .secondary-btn {
+        background: rgba(30, 41, 59, 0.9);
+        color: #f8fafc;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 12px;
+        padding: 12px 22px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .secondary-btn:hover {
+        background: rgba(51, 65, 85, 0.95);
+      }
+
+      .keyboard-note {
+        font-size: 12px;
+        color: #94a3b8;
+        line-height: 1.5;
+      }
+
+      /* Barra discreta inferior durante partida */
+      .bottom-dock {
+        position: fixed;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(10, 17, 34, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 10px;
+        padding: 6px 14px;
+        font-size: 12px;
+        color: #cbd5e1;
+      }
+
+      .dock-btn {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #f8fafc;
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .dock-btn:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      /* Tela de Fim de Jogo */
+      .fulltime-card {
+        width: 100%;
+        max-width: 560px;
+        background: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 20px;
+        padding: 32px;
+        text-align: center;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7);
+      }
+
+      .fulltime-title {
+        font-family: 'Barlow Condensed', sans-serif;
+        font-size: 46px;
+        font-weight: 900;
+        color: var(--gold);
+      }
+
+      .fulltime-score {
+        margin: 16px 0;
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 42px;
+        font-weight: 700;
+        color: #ffffff;
+      }
+
+      .stats-row {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 12px;
+        padding: 10px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="canvas-mount"></div>
+
+    <div class="hud-layer">
+      <!-- Placar Digital no Topo -->
+      <div id="scoreboard" class="scoreboard-wrap hidden">
+        <div class="team-score-block">
+          <div class="team-bar blue"></div>
+          <span class="team-name" style="color: #60a5fa">AZUL</span>
+          <span id="score-blue" class="score-digit">0</span>
+        </div>
+        <div id="match-clock" class="clock-box">03:00</div>
+        <div class="team-score-block">
+          <span id="score-red" class="score-digit">0</span>
+          <span class="team-name" style="color: #f87171">VERMELHO</span>
+          <div class="team-bar red"></div>
+        </div>
+      </div>
+
+      <!-- Banner de Comemoração de Gol -->
+      <div id="goal-banner" class="goal-banner hidden">
+        <div class="goal-title">GOOOOL!</div>
+        <div id="goal-sub" class="goal-sub">Time Azul marcou!</div>
+      </div>
+
+      <!-- Lobby Inicial com QR Code e 4 Slots -->
+      <div id="lobby-overlay" class="overlay-backdrop interactive">
+        <div class="lobby-card">
+          <div class="lobby-header">
+            <div>
+              <h1 class="lobby-title">SUPER PELADA 3D · FUTEBOL 2v2</h1>
+              <p class="lobby-subtitle">
+                Aponte a câmera do celular para o QR Code e jogue usando seu telefone como controle de SNES.
+              </p>
+            </div>
+            <div style="font-size: 13px; color: #94a3b8; white-space: nowrap">
+              <span id="peer-status-text">Gerando sala...</span>
+            </div>
+          </div>
+
+          <div class="lobby-grid">
+            <div class="qr-panel">
+              <div id="qrcode-container" class="qr-frame"></div>
+              <div class="room-code-label">CÓDIGO DA SALA</div>
+              <div id="room-code-display" class="room-code-digits">----</div>
+              <p class="qr-help">
+                Escaneie o QR Code no celular. Ele abrirá automaticamente o controle conectado nesta partida.
+              </p>
+              <div class="qr-actions">
+                <a
+                  id="open-controller-link"
+                  href="controle.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="link-btn"
+                  >Abrir Controle em Nova Aba</a
+                >
+                <button id="copy-link-btn" type="button" class="link-btn">Copiar Link</button>
+              </div>
+            </div>
+
+            <div class="slots-panel">
+              <div class="teams-columns">
+                <div>
+                  <div class="team-col-title blue">Time Azul</div>
+                  <div id="slot-0" class="player-slot blue">
+                    <div class="slot-top">
+                      <span class="slot-name">Jogador 1 · Azul</span>
+                      <span class="slot-status">Aguardando...</span>
+                    </div>
+                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
+                  </div>
+                  <div id="slot-1" class="player-slot blue">
+                    <div class="slot-top">
+                      <span class="slot-name">Jogador 2 · Azul</span>
+                      <span class="slot-status">Aguardando...</span>
+                    </div>
+                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="team-col-title red">Time Vermelho</div>
+                  <div id="slot-2" class="player-slot red">
+                    <div class="slot-top">
+                      <span class="slot-name">Jogador 3 · Vermelho</span>
+                      <span class="slot-status">Aguardando...</span>
+                    </div>
+                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
+                  </div>
+                  <div id="slot-3" class="player-slot red">
+                    <div class="slot-top">
+                      <span class="slot-name">Jogador 4 · Vermelho</span>
+                      <span class="slot-status">Aguardando...</span>
+                    </div>
+                    <div class="slot-sub">Vaga livre (ou Bot inteligente)</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="keyboard-note">
+                Sem celular por perto? Vagas vazias serão preenchidas por NPCs automáticos, e você também pode controlar o
+                <strong>J1</strong> pelo teclado (WASD/Setas · Espaço/J: Chute · K: Passe/Pulo · L: Carrinho · U: Finta/Trocar).
+              </div>
+
+              <div class="match-controls">
+                <div class="options-stack">
+                  <div class="duration-group">
+                    <span class="duration-label">Tempo:</span>
+                    <button type="button" class="seg-btn" data-mins="2">2 min</button>
+                    <button type="button" class="seg-btn active" data-mins="3">3 min</button>
+                    <button type="button" class="seg-btn" data-mins="5">5 min</button>
+                  </div>
+                  <div class="duration-group">
+                    <span class="duration-label">Goleiro:</span>
+                    <button type="button" class="seg-btn" data-keeper="off">Sem Goleiro</button>
+                    <button type="button" class="seg-btn" data-keeper="easy">Fácil</button>
+                    <button type="button" class="seg-btn active" data-keeper="medium">Médio</button>
+                    <button type="button" class="seg-btn" data-keeper="hard">Difícil</button>
+                  </div>
+                </div>
+                <button id="start-match-btn" type="button" class="primary-btn">Iniciar Partida</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tela de Fim de Jogo -->
+      <div id="fulltime-overlay" class="overlay-backdrop interactive hidden">
+        <div class="fulltime-card">
+          <div id="winner-heading" class="fulltime-title">FIM DE JOGO!</div>
+          <div id="final-score-text" class="fulltime-score">AZUL 0 × 0 VERMELHO</div>
+
+          <div style="margin: 18px 0 24px">
+            <div class="stats-row">
+              <span id="stat-blue-shots" style="color: #60a5fa; font-weight: 700">0</span>
+              <span style="color: #94a3b8">Chutes ao Gol</span>
+              <span id="stat-red-shots" style="color: #f87171; font-weight: 700">0</span>
+            </div>
+            <div class="stats-row">
+              <span id="stat-blue-tackles" style="color: #60a5fa; font-weight: 700">0</span>
+              <span style="color: #94a3b8">Carrinhos</span>
+              <span id="stat-red-tackles" style="color: #f87171; font-weight: 700">0</span>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap">
+            <button id="rematch-btn" type="button" class="primary-btn">Jogar Novamente</button>
+            <button id="back-lobby-btn" type="button" class="secondary-btn">Voltar ao Lobby</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra Discreta Durante a Partida -->
+      <div id="match-dock" class="bottom-dock interactive hidden">
+        <button id="keeper-diff-btn" type="button" class="dock-btn">Goleiro: Médio</button>
+        <button id="toggle-cam-btn" type="button" class="dock-btn">Câmera: FIFA</button>
+        <button id="mute-btn" type="button" class="dock-btn">Som: Ligado</button>
+        <button id="pause-btn" type="button" class="dock-btn">Pausar</button>
+        <button id="lobby-btn" type="button" class="dock-btn">Lobby QR (<span id="mini-code">----</span>)</button>
+      </div>
+    </div>
+
+    <script type="module">
+      import(/* @vite-ignore */ new URL('js/main.js', document.baseURI).href);
+    </script>
+  </body>
+</html>
