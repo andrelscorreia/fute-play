@@ -13,7 +13,7 @@
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js"></script>
 
     <style>
       :root {
@@ -464,7 +464,10 @@
       /* Plano B: Conexão Manual */
       .manual-modal {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         background: rgba(9, 15, 30, 0.88);
         display: flex;
         align-items: center;
@@ -804,7 +807,11 @@
         dpadZone.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           dpadPointerId = e.pointerId;
-          dpadZone.setPointerCapture?.(e.pointerId);
+          if (dpadZone.setPointerCapture) {
+            try {
+              dpadZone.setPointerCapture(e.pointerId);
+            } catch (err) {}
+          }
           updateDpadFromPoint(e.clientX, e.clientY);
         });
 
@@ -830,7 +837,11 @@
           btn.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             activePointers.add(e.pointerId);
-            btn.setPointerCapture?.(e.pointerId);
+            if (btn.setPointerCapture) {
+              try {
+                btn.setPointerCapture(e.pointerId);
+              } catch (err) {}
+            }
             btn.classList.add('pressed');
             if (!padState[key]) {
               padState[key] = true;

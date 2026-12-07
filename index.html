@@ -23,15 +23,8 @@
       rel="stylesheet"
     />
 
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-        }
-      }
-    </script>
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
     <style>
@@ -65,13 +58,19 @@
 
       #canvas-mount {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         z-index: 1;
       }
 
       .hud-layer {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         z-index: 10;
         pointer-events: none;
       }
@@ -193,7 +192,10 @@
       /* Tela Inicial (Lobby QR Code) */
       .overlay-backdrop {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         background: rgba(7, 13, 27, 0.72);
         display: flex;
         align-items: center;
@@ -742,7 +744,11 @@
     </div>
 
     <script type="module">
-      import(/* @vite-ignore */ new URL('js/main.js', document.baseURI).href);
+      import(/* @vite-ignore */ new URL('js/main.js', document.baseURI).href).catch(function (err) {
+        var el = document.getElementById('peer-status-text');
+        if (el) el.textContent = 'Navegador da TV incompatível ou sem WebGL';
+        console.error(err);
+      });
     </script>
   </body>
 </html>
