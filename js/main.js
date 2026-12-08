@@ -329,6 +329,7 @@ function createEmptyInput() {
     pass: false,
     tackle: false,
     finta: false,
+    power: 1.0,
     _prevShoot: false,
     _prevPass: false,
     _prevTackle: false,
@@ -438,10 +439,10 @@ function initPeerHost() {
       const redConnected = Boolean(connectedPeers[2] || connectedPeers[3]);
       if (blueConnected && !redConnected) {
         // Time azul já tem player, coloca obrigatoriamente no time vermelho
-        assignedSlot = (function(f){return f===undefined?-1:f;})([2, 3].find((s) => connectedPeers[s] === null));
+        assignedSlot = [2, 3].find((s) => connectedPeers[s] === null) ?? -1;
       } else if (redConnected && !blueConnected) {
         // Time vermelho já tem player, coloca obrigatoriamente no time azul
-        assignedSlot = (function(f){return f===undefined?-1:f;})([0, 1].find((s) => connectedPeers[s] === null));
+        assignedSlot = [0, 1].find((s) => connectedPeers[s] === null) ?? -1;
       }
     }
 
@@ -499,7 +500,10 @@ function initPeerHost() {
         const yDown = Boolean(msg.y);
         const xDown = Boolean(msg.x);
 
-        if (aDown && !inp._prevShoot) inp.shoot = true;
+        if (aDown && !inp._prevShoot) {
+          inp.shoot = true;
+          inp.power = Number(msg.power) || 1.0;
+        }
         if (bDown && !inp._prevPass) inp.pass = true;
         if (yDown && !inp._prevTackle) inp.tackle = true;
         if (xDown && !inp._prevFinta) inp.finta = true;
@@ -680,14 +684,54 @@ function startPreviewMatch() {
   matchDockEl.classList.add('hidden');
 }
 
+const pauseOverlay = document.getElementById('pause-overlay');
+const brightnessSlider = document.getElementById('brightness-slider');
+const contrastSlider = document.getElementById('contrast-slider');
+const brightnessValEl = document.getElementById('brightness-val');
+const contrastValEl = document.getElementById('contrast-val');
+const resumeBtn = document.getElementById('resume-btn');
+const pauseRematchBtn = document.getElementById('pause-rematch-btn');
+const pauseLobbyBtn = document.getElementById('pause-lobby-btn');
+
+function updateCanvasFilter() {
+  const b = brightnessSlider ? brightnessSlider.value : 100;
+  const c = contrastSlider ? contrastSlider.value : 100;
+  if (brightnessValEl) brightnessValEl.textContent = `${b}%`;
+  if (contrastValEl) contrastValEl.textContent = `${c}%`;
+  mountEl.style.filter = `brightness(${b}%) contrast(${c}%)`;
+}
+
+if (brightnessSlider) brightnessSlider.addEventListener('input', updateCanvasFilter);
+if (contrastSlider) contrastSlider.addEventListener('input', updateCanvasFilter);
+
 function togglePause() {
   if (state.phase === 'playing') {
     state.phase = 'paused';
     pauseBtn.textContent = 'Continuar';
+    if (pauseOverlay) pauseOverlay.classList.remove('hidden');
   } else if (state.phase === 'paused') {
     state.phase = 'playing';
     pauseBtn.textContent = 'Pausar';
+    if (pauseOverlay) pauseOverlay.classList.add('hidden');
   }
+}
+
+if (resumeBtn) resumeBtn.addEventListener('click', togglePause);
+if (pauseRematchBtn) {
+  pauseRematchBtn.addEventListener('click', () => {
+    if (pauseOverlay) pauseOverlay.classList.add('hidden');
+    startMatch();
+  });
+}
+if (pauseLobbyBtn) {
+  pauseLobbyBtn.addEventListener('click', () => {
+    if (pauseOverlay) pauseOverlay.classList.add('hidden');
+    state.phase = 'lobby';
+    scoreboardEl.classList.add('hidden');
+    matchDockEl.classList.add('hidden');
+    goalBannerEl.classList.add('hidden');
+    lobbyOverlay.classList.remove('hidden');
+  });
 }
 
 function toggleCameraPreset() {
@@ -930,7 +974,7 @@ try {
     // Detecção inteligente de dispositivo
     const ua = navigator.userAgent || '';
     const isMobileOrTv = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|SmartTV|Tizen|NetCast|WebTV|HbbTV|CrKey/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1200);
-    const defaultMode = 'auto'; // todos começam no máximo e descem sozinhos se o FPS cair (TV ruim/boa, PC)
+    const defaultMode = isMobileOrTv ? 'auto' : 'normal';
     applyQualityMode(defaultMode, 0, false);
   }
 } catch (err) {
@@ -1040,11 +1084,13 @@ function getPlayerInput(player, activePlayers, dt) {
       pass: inp.pass,
       tackle: inp.tackle,
       finta: inp.finta,
+      power: inp.power,
     };
     inp.shoot = false;
     inp.pass = false;
     inp.tackle = false;
     inp.finta = false;
+    inp.power = 1.0;
     return out;
   }
 
@@ -1071,6 +1117,7 @@ function getPlayerInput(player, activePlayers, dt) {
       pass: keyboardState.pass,
       tackle: keyboardState.tackle,
       finta: keyboardState.finta,
+      power: 1.0,
     };
     keyboardState.shoot = false;
     keyboardState.pass = false;

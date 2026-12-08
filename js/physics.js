@@ -521,12 +521,17 @@ export function stepPlayerPhysics(
     const aimZ = (dirZ / dLen) * 0.72 + (hasDirAim ? input.dz : Math.cos(player.facing) * 0.5) * 0.28;
     const fLen = Math.hypot(aimX, aimZ) || 1;
 
-    const shotPower = 23.5;
+    const powerMult = typeof input.power === 'number' ? input.power : 1.0;
+    const shotPower = 17.5 + powerMult * 12.0;
+    let shotVy = 4.2 + powerMult * 5.2;
+    if (powerMult > 1.35) {
+      shotVy += (powerMult - 1.35) * 16.0;
+    }
     ball.carrier = null;
     ball.stealLockTimer = 0.2;
     ball.vx = (aimX / fLen) * shotPower;
     ball.vz = (aimZ / fLen) * shotPower;
-    ball.vy = 5.4 + Math.random() * 1.4;
+    ball.vy = shotVy + Math.random() * 1.4;
     // Curva proporcional ao ângulo lateral
     ball.spinY = (input.dz || Math.cos(player.facing)) * (player.team === 'blue' ? 4.8 : -4.8);
     ball.lastTouchedBy = player;
