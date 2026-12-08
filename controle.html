@@ -390,7 +390,19 @@
         box-shadow:
           0 5px 10px rgba(0, 0, 0, 0.45),
           inset 0 3px 4px rgba(255, 255, 255, 0.35);
-        transition: transform 0.06s ease, box-shadow 0.06s ease;
+        transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.1s ease;
+      }
+
+      .abxy-btn::before {
+        content: '';
+        position: absolute;
+        inset: -18px;
+        border-radius: 50%;
+      }
+
+      .abxy-btn.charging {
+        box-shadow: 0 0 18px #facc15, inset 0 3px 6px rgba(255, 255, 255, 0.6);
+        border-color: #facc15;
       }
 
       .abxy-btn.pressed {
@@ -729,7 +741,7 @@
           }
         }
 
-        function sendInputNow() {
+        function sendInputNow(powerVal) {
           if (conn && conn.open) {
             conn.send({
               type: 'input',
@@ -739,6 +751,7 @@
               b: padState.b,
               x: padState.x,
               y: padState.y,
+              power: typeof powerVal === 'number' ? powerVal : 1.0,
             });
           }
         }
@@ -829,6 +842,7 @@
           if (e.pointerId === dpadPointerId) resetDpad();
         });
 
+        let chargeStartTime = 0;
         // Botões A / B / X / Y com suporte multi-touch independente
         document.querySelectorAll('.abxy-btn').forEach((btn) => {
           const key = btn.dataset.key;
@@ -846,7 +860,11 @@
             if (!padState[key]) {
               padState[key] = true;
               vibrate(key === 'a' || key === 'y' ? 32 : 18);
-              sendInputNow();
+              if (key === 'a') {
+                chargeStartTime = performance.now();
+                btn.classList.add('charging');
+              }
+              sendInputNow(1.0);
             }
           });
 
@@ -856,7 +874,13 @@
               btn.classList.remove('pressed');
               if (padState[key]) {
                 padState[key] = false;
-                sendInputNow();
+                let finalPower = 1.0;
+                if (key === 'a') {
+                  btn.classList.remove('charging');
+                  const holdMs = performance.now() - chargeStartTime;
+                  finalPower = Math.min(1.85, 0.4 + holdMs / 420);
+                }
+                sendInputNow(finalPower);
               }
             }
           };
