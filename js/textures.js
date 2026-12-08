@@ -15,8 +15,8 @@ export function createPitchTexture(anisotropy = 4) {
   const W = canvas.width;
   const H = canvas.height;
 
-  // Base verde
-  ctx.fillStyle = '#1f7a38';
+  // Base verde profundo de estádio
+  ctx.fillStyle = '#156329';
   ctx.fillRect(0, 0, W, H);
 
   // Listras de corte do gramado (12 faixas ao longo de X)
@@ -28,7 +28,7 @@ export function createPitchTexture(anisotropy = 4) {
   const stripeW = pitchW / stripes;
 
   for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#24873f' : '#1b6e32';
+    ctx.fillStyle = i % 2 === 0 ? '#1e7d38' : '#145c27';
     ctx.fillRect(marginX + i * stripeW, marginY, stripeW + 1, pitchH);
   }
 
@@ -36,12 +36,12 @@ export function createPitchTexture(anisotropy = 4) {
   for (let i = 0; i < 3500; i++) {
     const rx = Math.random() * W;
     const ry = Math.random() * H;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
     ctx.fillRect(rx, ry, 2, 2);
   }
 
   // Linhas brancas do campo
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

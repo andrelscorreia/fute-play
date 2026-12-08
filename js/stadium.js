@@ -17,7 +17,7 @@ export function buildStadium(scene, renderer) {
   // 1. Gramado externo amplo (evita cenário flutuando no vazio)
   const outerApronGeo = new THREE.PlaneGeometry(110, 80);
   const outerApronMat = new THREE.MeshStandardMaterial({
-    color: 0x14532d,
+    color: 0x0f3f22,
     roughness: 0.92,
     metalness: 0.0,
   });
@@ -30,7 +30,7 @@ export function buildStadium(scene, renderer) {
   // Pista escura ao redor do campo
   const trackGeo = new THREE.PlaneGeometry(58, 38);
   const trackMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
+    color: 0x162032,
     roughness: 0.85,
     metalness: 0.05,
   });
@@ -58,8 +58,8 @@ export function buildStadium(scene, renderer) {
   const netTex = createNetTexture(maxAniso);
   const postMat = new THREE.MeshStandardMaterial({
     color: 0xf8fafc,
-    roughness: 0.25,
-    metalness: 0.45,
+    roughness: 0.28,
+    metalness: 0.15,
   });
   const netMat = new THREE.MeshStandardMaterial({
     map: netTex,
@@ -233,11 +233,11 @@ export function buildStadium(scene, renderer) {
   });
 
   // 6. Arquibancadas e Torcida Instanciada
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x243247, roughness: 0.88 });
   const tierMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.9 }),
     standMat,
-    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.88 }),
   ];
 
   // Arquibancada Norte (fundo principal visível pela câmera FIFA)

@@ -67,10 +67,16 @@ const audio = new RetroAudio();
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('keydown', () => audio.unlock(), { once: true });
 
+// Ativa gerenciamento correto de cores sRGB (evita cores lavadas/esbranquiçadas no Three.js r149)
+if (THREE.ColorManagement) {
+  if ('enabled' in THREE.ColorManagement) THREE.ColorManagement.enabled = true;
+  if ('legacyMode' in THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+}
+
 // Cena Three.js
 const scene = new THREE.Scene();
 const SCENE_BG_COLOR = new THREE.Color(0x091224);
-const SCENE_FOG = new THREE.FogExp2(0x091224, 0.0082);
+const SCENE_FOG = new THREE.FogExp2(0x091224, 0.0045);
 scene.background = SCENE_BG_COLOR;
 scene.fog = SCENE_FOG;
 
@@ -104,18 +110,18 @@ if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
   renderer.outputEncoding = THREE.sRGBEncoding;
 }
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 0.96;
 renderer.shadowMap.enabled = !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 mountEl.appendChild(renderer.domElement);
 
 const envTexture = null;
 
-// Iluminação de estádio (Key Light quente com sombras + HemisphereLight fria + Rim Light)
-const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x14532d, 1.05);
+// Iluminação de estádio equilibrada (cores ricas e vivas sem estourar o branco)
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x166534, 0.62);
 scene.add(hemiLight);
 
-const keyLight = new THREE.DirectionalLight(0xfff5e0, 2.2);
+const keyLight = new THREE.DirectionalLight(0xfff4d6, 1.45);
 keyLight.position.set(14, 28, 16);
 keyLight.castShadow = !isSoftwareGl;
 keyLight.shadow.mapSize.set(1024, 1024);
@@ -129,7 +135,7 @@ keyLight.shadow.bias = -0.0006;
 keyLight.shadow.normalBias = 0.02;
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.65);
+const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.42);
 rimLight.position.set(-18, 14, -20);
 scene.add(rimLight);
 
@@ -476,6 +482,7 @@ function initPeerHost() {
         team: slot < 2 ? 'blue' : 'red',
         teamLabel,
         label: `J${slot + 1}`,
+        display: { ...displaySettings },
       });
     };
 
@@ -521,6 +528,16 @@ function initPeerHost() {
         } else if (msg.action === 'select') {
           toggleCameraPreset();
         }
+      } else if (msg.type === 'display') {
+        applyDisplaySettings(
+          {
+            brightness: msg.brightness,
+            contrast: msg.contrast,
+            saturation: msg.saturation,
+          },
+          true,
+          conn
+        );
       }
     });
 
@@ -687,22 +704,92 @@ function startPreviewMatch() {
 const pauseOverlay = document.getElementById('pause-overlay');
 const brightnessSlider = document.getElementById('brightness-slider');
 const contrastSlider = document.getElementById('contrast-slider');
+const saturationSlider = document.getElementById('saturation-slider');
 const brightnessValEl = document.getElementById('brightness-val');
 const contrastValEl = document.getElementById('contrast-val');
+const saturationValEl = document.getElementById('saturation-val');
+const resetDisplayBtn = document.getElementById('reset-display-btn');
 const resumeBtn = document.getElementById('resume-btn');
 const pauseRematchBtn = document.getElementById('pause-rematch-btn');
 const pauseLobbyBtn = document.getElementById('pause-lobby-btn');
 
-function updateCanvasFilter() {
-  const b = brightnessSlider ? brightnessSlider.value : 100;
-  const c = contrastSlider ? contrastSlider.value : 100;
-  if (brightnessValEl) brightnessValEl.textContent = `${b}%`;
-  if (contrastValEl) contrastValEl.textContent = `${c}%`;
-  mountEl.style.filter = `brightness(${b}%) contrast(${c}%)`;
+const displaySettings = {
+  brightness: 100,
+  contrast: 100,
+  saturation: 100,
+};
+
+try {
+  const savedDisplay = JSON.parse(localStorage.getItem('futeplay_display') || 'null');
+  if (savedDisplay && typeof savedDisplay === 'object') {
+    if (Number.isFinite(savedDisplay.brightness)) {
+      displaySettings.brightness = Math.min(150, Math.max(50, Math.round(savedDisplay.brightness)));
+    }
+    if (Number.isFinite(savedDisplay.contrast)) {
+      displaySettings.contrast = Math.min(150, Math.max(50, Math.round(savedDisplay.contrast)));
+    }
+    if (Number.isFinite(savedDisplay.saturation)) {
+      displaySettings.saturation = Math.min(180, Math.max(50, Math.round(savedDisplay.saturation)));
+    }
+  }
+} catch (err) {
+  // ignora armazenamento bloqueado em TV
 }
 
-if (brightnessSlider) brightnessSlider.addEventListener('input', updateCanvasFilter);
-if (contrastSlider) contrastSlider.addEventListener('input', updateCanvasFilter);
+function applyDisplaySettings(next = {}, persist = true, sourceConn = null) {
+  if (next.brightness !== undefined && Number.isFinite(Number(next.brightness))) {
+    displaySettings.brightness = Math.min(150, Math.max(50, Math.round(Number(next.brightness))));
+  }
+  if (next.contrast !== undefined && Number.isFinite(Number(next.contrast))) {
+    displaySettings.contrast = Math.min(150, Math.max(50, Math.round(Number(next.contrast))));
+  }
+  if (next.saturation !== undefined && Number.isFinite(Number(next.saturation))) {
+    displaySettings.saturation = Math.min(180, Math.max(50, Math.round(Number(next.saturation))));
+  }
+
+  const { brightness: b, contrast: c, saturation: s } = displaySettings;
+  if (brightnessSlider) brightnessSlider.value = String(b);
+  if (contrastSlider) contrastSlider.value = String(c);
+  if (saturationSlider) saturationSlider.value = String(s);
+  if (brightnessValEl) brightnessValEl.textContent = `${b}%`;
+  if (contrastValEl) contrastValEl.textContent = `${c}%`;
+  if (saturationValEl) saturationValEl.textContent = `${s}%`;
+
+  mountEl.style.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+
+  if (persist) {
+    try {
+      localStorage.setItem('futeplay_display', JSON.stringify(displaySettings));
+    } catch (err) {
+      // ignora armazenamento bloqueado em TV
+    }
+  }
+
+  connectedPeers.forEach((peerConn) => {
+    if (peerConn && peerConn.open && peerConn !== sourceConn) {
+      peerConn.send({ type: 'displaySync', ...displaySettings });
+    }
+  });
+}
+
+function onSliderInput() {
+  applyDisplaySettings({
+    brightness: brightnessSlider ? brightnessSlider.value : 100,
+    contrast: contrastSlider ? contrastSlider.value : 100,
+    saturation: saturationSlider ? saturationSlider.value : 100,
+  });
+}
+
+if (brightnessSlider) brightnessSlider.addEventListener('input', onSliderInput);
+if (contrastSlider) contrastSlider.addEventListener('input', onSliderInput);
+if (saturationSlider) saturationSlider.addEventListener('input', onSliderInput);
+if (resetDisplayBtn) {
+  resetDisplayBtn.addEventListener('click', () => {
+    applyDisplaySettings({ brightness: 100, contrast: 100, saturation: 100 });
+  });
+}
+
+applyDisplaySettings(displaySettings, false);
 
 function togglePause() {
   if (state.phase === 'playing') {
@@ -853,7 +940,7 @@ function applyQualityMode(mode, autoTier = 0, persist = true) {
 
   renderer.setPixelRatio(computeTargetPixelRatio(tier));
   renderer.toneMapping = isUltra ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = isUltra ? 1.0 : 1.08;
+  renderer.toneMappingExposure = isUltra ? 0.95 : 0.96;
 
   const wantShadows = !isSoftwareGl && !isLightOrUltra;
   if (renderer.shadowMap.enabled !== wantShadows) {
@@ -872,8 +959,8 @@ function applyQualityMode(mode, autoTier = 0, persist = true) {
   scene.fog = isLightOrUltra ? null : SCENE_FOG;
   scene.environment = isLightOrUltra ? null : envTexture;
   rimLight.visible = !isUltra;
-  hemiLight.intensity = isUltra ? 1.35 : 1.05;
-  keyLight.intensity = isUltra ? 1.65 : 2.2;
+  hemiLight.intensity = isUltra ? 0.85 : 0.62;
+  keyLight.intensity = isUltra ? 1.15 : 1.45;
 
   stadium.setUltraLight(isUltra);
   particles.setQuality(tier);
