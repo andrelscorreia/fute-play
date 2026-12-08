@@ -343,8 +343,8 @@
 
       .face-circle {
         position: relative;
-        width: clamp(148px, 24vw, 190px);
-        height: clamp(148px, 24vw, 190px);
+        width: clamp(165px, 27vw, 215px);
+        height: clamp(165px, 27vw, 215px);
         border-radius: 50%;
         background: radial-gradient(circle at 38% 35%, #8f7b58 0%, var(--gold-circle) 68%, #574934 100%);
         border: 4px solid var(--gold-ring);
@@ -432,22 +432,22 @@
         opacity: 0.92;
       }
 
-      /* Posicionamento em losango fiel ao SNES */
+      /* Posicionamento espaçado em losango no face-circle */
       .btn-y {
-        left: 8%;
-        top: 34%;
+        left: 2%;
+        top: 33%;
       }
       .btn-x {
         left: 35%;
-        top: 7%;
+        top: 2%;
       }
       .btn-b {
         left: 35%;
-        bottom: 7%;
+        bottom: 2%;
       }
       .btn-a {
-        right: 8%;
-        top: 34%;
+        right: 2%;
+        top: 33%;
       }
 
       /* Legenda discreta abaixo do controle */
@@ -631,9 +631,9 @@
               <div class="oval-pod yx"></div>
               <div class="oval-pod ba"></div>
 
-              <button id="btn-y" type="button" class="abxy-btn lilac btn-y" data-key="y">
+              <button id="btn-y" type="button" class="abxy-btn lilac btn-y" data-key="a">
                 <span class="btn-letter">Y</span>
-                <span class="btn-action">Carrinho</span>
+                <span class="btn-action">Chute</span>
               </button>
 
               <button id="btn-x" type="button" class="abxy-btn lilac btn-x" data-key="x">
@@ -646,9 +646,9 @@
                 <span class="btn-action">Passe</span>
               </button>
 
-              <button id="btn-a" type="button" class="abxy-btn purple btn-a" data-key="a">
+              <button id="btn-a" type="button" class="abxy-btn purple btn-a" data-key="y">
                 <span class="btn-letter">A</span>
-                <span class="btn-action">Chute</span>
+                <span class="btn-action">Carrinho</span>
               </button>
             </div>
           </div>
@@ -657,13 +657,13 @@
 
       <!-- Legenda de Comandos -->
       <div class="legend-bar">
-        <span><strong>Y</strong>: Carrinho / Empurrão</span>
+        <span><strong>Y</strong>: Chute forte ao gol</span>
         <span>·</span>
         <span><strong>X</strong>: Finta / Trocar jogador</span>
         <span>·</span>
         <span><strong>B</strong>: Passe curto / Pulo</span>
         <span>·</span>
-        <span><strong>A</strong>: Chute forte ao gol</span>
+        <span><strong>A</strong>: Carrinho / Empurrão</span>
       </div>
     </div>
 
