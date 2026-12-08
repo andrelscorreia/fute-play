@@ -522,16 +522,20 @@ export function stepPlayerPhysics(
     const fLen = Math.hypot(aimX, aimZ) || 1;
 
     const powerMult = typeof input.power === 'number' ? input.power : 1.0;
-    const shotPower = 17.5 + powerMult * 12.0;
-    let shotVy = 4.2 + powerMult * 5.2;
+    const shotPower = 23.5;
+    let shotVy = 5.2 + Math.random() * 0.8;
+    if (powerMult > 1.0) {
+      shotVy += (powerMult - 1.0) * 8.0;
+    }
     if (powerMult > 1.35) {
+      // Carregou demais! A bola sobe muito e vai por cima do travessão (para fora)
       shotVy += (powerMult - 1.35) * 16.0;
     }
     ball.carrier = null;
     ball.stealLockTimer = 0.2;
     ball.vx = (aimX / fLen) * shotPower;
     ball.vz = (aimZ / fLen) * shotPower;
-    ball.vy = shotVy + Math.random() * 1.4;
+    ball.vy = shotVy;
     // Curva proporcional ao ângulo lateral
     ball.spinY = (input.dz || Math.cos(player.facing)) * (player.team === 'blue' ? 4.8 : -4.8);
     ball.lastTouchedBy = player;
