@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>Controle SNES · Pixel Run — Canto do Sossego</title>
+    <title>Controle SNES · Fute-Play — Canto do Sossego</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20,6 +20,7 @@
         --shell-light: #d3d5da;
         --shell-mid: #b6b9c2;
         --shell-dark: #8e929d;
+        --center-recess: #5e616b;
         --dpad-black: #1b1e26;
         --gold-circle: #7c694a;
         --gold-ring: #b09362;
@@ -36,14 +37,6 @@
         -webkit-tap-highlight-color: transparent;
         user-select: none;
         -webkit-user-select: none;
-        touch-action: none;
-      }
-
-      input,
-      textarea {
-        user-select: text;
-        -webkit-user-select: text;
-        touch-action: manipulation;
       }
 
       html,
@@ -55,7 +48,6 @@
         font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
         color: #f8fafc;
         touch-action: none;
-        overscroll-behavior: none;
       }
 
       .page-wrap {
@@ -70,7 +62,7 @@
         gap: 8px;
       }
 
-      /* Faixa superior com status da TV */
+      /* Faixa superior com Time e Número do Jogador */
       .player-banner {
         width: 100%;
         max-width: 780px;
@@ -85,9 +77,14 @@
         min-height: 44px;
       }
 
-      .player-banner.connected {
-        background: #064e3b;
-        border-color: #34d399;
+      .player-banner.team-blue {
+        background: #172554;
+        border-color: #3b82f6;
+      }
+
+      .player-banner.team-red {
+        background: #450a0a;
+        border-color: #ef4444;
       }
 
       .player-identity {
@@ -105,7 +102,7 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        flex-shrink: 0;
+        shrink: 0;
       }
 
       .room-label {
@@ -151,7 +148,7 @@
           inset 0 -8px 14px rgba(0, 0, 0, 0.22);
         border: 3px solid #9ca3af;
         display: grid;
-        grid-template-columns: 1.1fr 0.9fr 1.15fr;
+        grid-template-columns: 1.1fr 0.85fr 1.15fr;
         align-items: center;
         padding: 16px 26px;
       }
@@ -176,13 +173,6 @@
         align-items: center;
         justify-content: center;
         touch-action: none;
-      }
-      /* Área de toque expandida invisível ao redor do D-Pad (tolerância maior) */
-      .dpad-well::before {
-        content: '';
-        position: absolute;
-        inset: -22px;
-        border-radius: 50%;
       }
 
       .dpad-cross {
@@ -272,7 +262,7 @@
         border-left: 11px solid #94a3b8;
       }
 
-      /* Área Central: Canto do Sossego + SELECT e START inclinados */
+      /* Área Central: Logo + SELECT e START inclinados */
       .center-zone {
         display: flex;
         flex-direction: column;
@@ -283,25 +273,22 @@
 
       .snes-brand {
         text-align: center;
-        color: #374151;
+        color: #4b5563;
       }
 
       .snes-brand-title {
         font-family: 'Barlow Condensed', sans-serif;
         font-size: clamp(16px, 2.5vw, 22px);
         font-weight: 900;
-        letter-spacing: 0.06em;
+        letter-spacing: 0.08em;
         font-style: italic;
-        line-height: 1.05;
-        white-space: nowrap;
       }
 
       .snes-brand-sub {
         font-size: 10px;
         font-weight: 800;
-        letter-spacing: 0.16em;
+        letter-spacing: 0.14em;
         color: #6b7280;
-        margin-top: 2px;
       }
 
       .select-start-row {
@@ -356,8 +343,8 @@
 
       .face-circle {
         position: relative;
-        width: clamp(172px, 28vw, 224px);
-        height: clamp(172px, 28vw, 224px);
+        width: clamp(165px, 27vw, 215px);
+        height: clamp(165px, 27vw, 215px);
         border-radius: 50%;
         background: radial-gradient(circle at 38% 35%, #8f7b58 0%, var(--gold-circle) 68%, #574934 100%);
         border: 4px solid var(--gold-ring);
@@ -366,10 +353,11 @@
           0 4px 8px rgba(255, 255, 255, 0.55);
       }
 
+      /* Ovais inclinados clássicos dentro do círculo */
       .oval-pod {
         position: absolute;
-        width: 42%;
-        height: 90%;
+        width: 48%;
+        height: 86%;
         border-radius: 999px;
         background: rgba(215, 210, 198, 0.22);
         border: 1.5px solid rgba(255, 248, 225, 0.22);
@@ -378,20 +366,18 @@
       }
 
       .oval-pod.yx {
-        top: -4%;
-        left: 13%;
+        top: -2%;
+        left: 11%;
       }
       .oval-pod.ba {
-        top: 15%;
-        left: 44%;
+        top: 16%;
+        left: 41%;
       }
 
       .abxy-btn {
-        --tx: 0px;
-        --ty: 0px;
         position: absolute;
-        width: clamp(42px, 6.4vw, 52px);
-        height: clamp(42px, 6.4vw, 52px);
+        width: clamp(44px, 7.2vw, 56px);
+        height: clamp(44px, 7.2vw, 56px);
         border-radius: 50%;
         border: 2px solid rgba(255, 255, 255, 0.25);
         display: flex;
@@ -401,15 +387,26 @@
         color: #ffffff;
         cursor: pointer;
         touch-action: none;
-        transform: translate(var(--tx), var(--ty));
         box-shadow:
           0 5px 10px rgba(0, 0, 0, 0.45),
           inset 0 3px 4px rgba(255, 255, 255, 0.35);
-        transition: transform 0.06s ease, box-shadow 0.06s ease;
+        transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.1s ease;
+      }
+
+      .abxy-btn::before {
+        content: '';
+        position: absolute;
+        inset: -18px;
+        border-radius: 50%;
+      }
+
+      .abxy-btn.charging {
+        box-shadow: 0 0 18px #facc15, inset 0 3px 6px rgba(255, 255, 255, 0.6);
+        border-color: #facc15;
       }
 
       .abxy-btn.pressed {
-        transform: translate(var(--tx), calc(var(--ty) + 3px)) scale(0.95);
+        transform: translateY(3px) scale(0.95);
         box-shadow:
           0 1px 3px rgba(0, 0, 0, 0.55),
           inset 0 2px 5px rgba(0, 0, 0, 0.35);
@@ -433,13 +430,13 @@
 
       .btn-letter {
         font-family: 'Barlow Condensed', sans-serif;
-        font-size: clamp(19px, 2.8vw, 23px);
+        font-size: clamp(20px, 3vw, 24px);
         font-weight: 900;
         line-height: 1;
       }
 
       .btn-action {
-        font-size: 8px;
+        font-size: 8.5px;
         font-weight: 800;
         letter-spacing: 0.02em;
         line-height: 1.05;
@@ -447,41 +444,42 @@
         opacity: 0.92;
       }
 
+      /* Posicionamento espaçado em losango no face-circle */
       .btn-y {
-        left: 4%;
-        top: 50%;
-        --ty: -50%;
+        left: 2%;
+        top: 33%;
       }
       .btn-x {
-        left: 50%;
-        top: 4%;
-        --tx: -50%;
+        left: 35%;
+        top: 2%;
       }
       .btn-b {
-        left: 50%;
-        bottom: 4%;
-        --tx: -50%;
+        left: 35%;
+        bottom: 2%;
       }
       .btn-a {
-        right: 4%;
-        top: 50%;
-        --ty: -50%;
+        right: 2%;
+        top: 33%;
       }
 
+      /* Legenda discreta abaixo do controle */
       .legend-bar {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 12px;
+        gap: 14px;
         flex-wrap: wrap;
         font-size: 11px;
         color: #94a3b8;
       }
 
-      /* Conexão Manual */
+      /* Plano B: Conexão Manual */
       .manual-modal {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         background: rgba(9, 15, 30, 0.88);
         display: flex;
         align-items: center;
@@ -554,6 +552,7 @@
         color: #f8fafc;
       }
 
+      /* Aviso suave para girar o celular se estiver em retrato estreito */
       .rotate-hint {
         display: none;
         font-size: 12px;
@@ -569,19 +568,19 @@
           height: auto;
           padding: 16px 10px;
           border-radius: 36px;
-          grid-template-columns: 1fr 0.72fr 1fr;
+          grid-template-columns: 1fr 0.6fr 1fr;
         }
         .dpad-well {
           width: 112px;
           height: 112px;
         }
         .face-circle {
-          width: 142px;
-          height: 142px;
+          width: 120px;
+          height: 120px;
         }
         .abxy-btn {
-          width: 34px;
-          height: 34px;
+          width: 38px;
+          height: 38px;
         }
         .btn-action {
           display: none;
@@ -591,19 +590,21 @@
   </head>
   <body>
     <div class="page-wrap">
+      <!-- Topo: Identificação do Jogador e Time -->
       <div id="player-banner" class="player-banner">
-        <div id="player-identity" class="player-identity">Conectando à TV...</div>
+        <div id="player-identity" class="player-identity">Conectando à partida...</div>
         <div class="banner-right">
           <span id="room-label" class="room-label">Sala ----</span>
           <button id="open-manual-btn" type="button" class="manual-toggle-btn">Trocar Sala</button>
         </div>
       </div>
 
-      <div class="rotate-hint">Gire o celular na horizontal (landscape) para jogar com o controle SNES.</div>
+      <div class="rotate-hint">Gire o celular na horizontal (landscape) para jogar como um controle de SNES.</div>
 
-      <!-- Controle Clássico SNES · Canto do Sossego -->
+      <!-- Controle Clássico SNES -->
       <div class="snes-stage">
         <div class="snes-body">
+          <!-- Direcional em Cruz Preto -->
           <div class="left-pad-zone">
             <div id="dpad-zone" class="dpad-well" aria-label="Direcional">
               <div class="dpad-cross">
@@ -618,70 +619,70 @@
             </div>
           </div>
 
+          <!-- Centro: SELECT & START inclinados -->
           <div class="center-zone">
             <div class="snes-brand">
-              <div class="snes-brand-title">CANTO DO SOSSEGO</div>
-              <div class="snes-brand-sub">PIXEL RUN</div>
+              <div class="snes-brand-title">FUTE-PLAY</div>
+              <div class="snes-brand-sub">CANTO DO SOSSEGO</div>
             </div>
             <div class="select-start-row">
               <div class="pill-btn-wrap">
-                <button id="btn-select" type="button" class="pill-btn" aria-label="Select - Item Reserva"></button>
+                <button id="btn-select" type="button" class="pill-btn" aria-label="Select"></button>
                 <span class="pill-label">SELECT</span>
               </div>
               <div class="pill-btn-wrap">
-                <button id="btn-start" type="button" class="pill-btn" aria-label="Start - Iniciar ou Pausar"></button>
+                <button id="btn-start" type="button" class="pill-btn" aria-label="Start"></button>
                 <span class="pill-label">START</span>
               </div>
             </div>
           </div>
 
+          <!-- Direita: Círculo Marrom/Dourado + 4 Botões em Losango -->
           <div class="right-pad-zone">
             <div class="face-circle">
               <div class="oval-pod yx"></div>
               <div class="oval-pod ba"></div>
 
-              <button id="btn-y" type="button" class="abxy-btn lilac btn-y" data-key="y">
+              <button id="btn-y" type="button" class="abxy-btn lilac btn-y" data-key="a">
                 <span class="btn-letter">Y</span>
-                <span class="btn-action">Fogo</span>
+                <span class="btn-action">Chute</span>
               </button>
 
               <button id="btn-x" type="button" class="abxy-btn lilac btn-x" data-key="x">
                 <span class="btn-letter">X</span>
-                <span class="btn-action">Montar</span>
+                <span class="btn-action">Finta</span>
               </button>
 
               <button id="btn-b" type="button" class="abxy-btn purple btn-b" data-key="b">
                 <span class="btn-letter">B</span>
-                <span class="btn-action">Pular</span>
+                <span class="btn-action">Passe</span>
               </button>
 
-              <button id="btn-a" type="button" class="abxy-btn purple btn-a" data-key="a">
+              <button id="btn-a" type="button" class="abxy-btn purple btn-a" data-key="y">
                 <span class="btn-letter">A</span>
-                <span class="btn-action">Girar</span>
+                <span class="btn-action">Carrinho</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- Legenda de Comandos -->
       <div class="legend-bar">
-        <span><strong>B</strong>: Pular / Planar</span>
+        <span><strong>Y</strong>: Chute forte ao gol</span>
         <span>·</span>
-        <span><strong>A</strong>: Pulo Giratório / Sair da Montaria</span>
+        <span><strong>X</strong>: Finta / Trocar jogador</span>
         <span>·</span>
-        <span><strong>Y</strong>: Bola de Fogo</span>
+        <span><strong>B</strong>: Passe curto / Pulo</span>
         <span>·</span>
-        <span><strong>X</strong>: Montar / Descer</span>
-        <span>·</span>
-        <span><strong>SELECT</strong>: Item Reserva</span>
-        <span>·</span>
-        <span><strong>START</strong>: Iniciar / Pausar</span>
+        <span><strong>A</strong>: Carrinho / Empurrão</span>
       </div>
     </div>
 
+    <!-- Plano B: Campo Manual de Sala -->
     <div id="manual-modal" class="manual-modal hidden">
       <div class="manual-card">
-        <h2 class="manual-title">Conectar ao Pixel Run</h2>
+        <h2 class="manual-title">Conectar à Sala</h2>
         <p class="manual-desc">Digite o código numérico de 4 dígitos exibido na tela da TV ou PC.</p>
         <input
           id="manual-code-input"
@@ -700,7 +701,7 @@
 
     <script>
       (function () {
-        const PEER_PREFIX = 'pixelrun-';
+        const PEER_PREFIX = 'futeplay2v2-';
 
         const bannerEl = document.getElementById('player-banner');
         const identityEl = document.getElementById('player-identity');
@@ -740,7 +741,7 @@
           }
         }
 
-        function sendInputNow() {
+        function sendInputNow(powerVal) {
           if (conn && conn.open) {
             conn.send({
               type: 'input',
@@ -750,6 +751,7 @@
               b: padState.b,
               x: padState.x,
               y: padState.y,
+              power: typeof powerVal === 'number' ? powerVal : 1.0,
             });
           }
         }
@@ -760,12 +762,14 @@
           }
         }
 
+        // Envio contínuo leve enquanto o jogador segura o direcional ou algum botão
         setInterval(() => {
           if (conn && conn.open && (padState.dx !== 0 || padState.dy !== 0 || padState.a || padState.b || padState.x || padState.y)) {
             sendInputNow();
           }
         }, 45);
 
+        // Direcional D-Pad multi-touch
         function updateDpadFromPoint(clientX, clientY) {
           const rect = dpadZone.getBoundingClientRect();
           const cx = rect.left + rect.width / 2;
@@ -816,7 +820,11 @@
         dpadZone.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           dpadPointerId = e.pointerId;
-          dpadZone.setPointerCapture?.(e.pointerId);
+          if (dpadZone.setPointerCapture) {
+            try {
+              dpadZone.setPointerCapture(e.pointerId);
+            } catch (err) {}
+          }
           updateDpadFromPoint(e.clientX, e.clientY);
         });
 
@@ -834,19 +842,53 @@
           if (e.pointerId === dpadPointerId) resetDpad();
         });
 
+        let chargeStartTime = 0;
+        let chargeTimer = null;
+
+        // Botões A / B / X / Y com suporte multi-touch independente
         document.querySelectorAll('.abxy-btn').forEach((btn) => {
           const key = btn.dataset.key;
           const activePointers = new Set();
 
+          const triggerShootRelease = (forcePower) => {
+            if (!padState.isCharging) return;
+            padState.isCharging = false;
+            clearTimeout(chargeTimer);
+            btn.classList.remove('charging');
+            const holdMs = performance.now() - chargeStartTime;
+            const finalPower = forcePower || (holdMs <= 140 ? 1.0 : Math.min(1.85, 1.0 + (holdMs - 140) / 360));
+            padState.a = true;
+            sendInputNow(finalPower);
+            vibrate(finalPower > 1.35 ? [20, 40, 20] : 28);
+            setTimeout(() => {
+              padState.a = false;
+              sendInputNow(1.0);
+            }, 60);
+          };
+
           btn.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             activePointers.add(e.pointerId);
-            btn.setPointerCapture?.(e.pointerId);
+            if (btn.setPointerCapture) {
+              try {
+                btn.setPointerCapture(e.pointerId);
+              } catch (err) {}
+            }
             btn.classList.add('pressed');
-            if (!padState[key]) {
+
+            if (key === 'a') {
+              chargeStartTime = performance.now();
+              padState.isCharging = true;
+              btn.classList.add('charging');
+              vibrate(30);
+              clearTimeout(chargeTimer);
+              chargeTimer = setTimeout(() => {
+                triggerShootRelease(1.85);
+              }, 950);
+            } else if (!padState[key]) {
               padState[key] = true;
-              vibrate(key === 'b' || key === 'a' ? 24 : 18);
-              sendInputNow();
+              vibrate(key === 'y' ? 32 : 18);
+              sendInputNow(1.0);
             }
           });
 
@@ -854,9 +896,11 @@
             activePointers.delete(e.pointerId);
             if (activePointers.size === 0) {
               btn.classList.remove('pressed');
-              if (padState[key]) {
+              if (key === 'a') {
+                triggerShootRelease();
+              } else if (padState[key]) {
                 padState[key] = false;
-                sendInputNow();
+                sendInputNow(1.0);
               }
             }
           };
@@ -865,6 +909,7 @@
           btn.addEventListener('pointercancel', release);
         });
 
+        // START e SELECT
         const btnStart = document.getElementById('btn-start');
         const btnSelect = document.getElementById('btn-select');
 
@@ -886,6 +931,7 @@
         btnSelect.addEventListener('pointerup', () => btnSelect.classList.remove('pressed'));
         btnSelect.addEventListener('pointercancel', () => btnSelect.classList.remove('pressed'));
 
+        // Conexão PeerJS
         function connectToRoom(code) {
           const clean = String(code || '').replace(/\D/g, '').slice(0, 4);
           if (clean.length !== 4) {
@@ -896,7 +942,7 @@
 
           activeRoom = clean;
           roomLabelEl.textContent = `Sala ${clean}`;
-          bannerEl.classList.remove('connected');
+          bannerEl.classList.remove('team-blue', 'team-red');
           identityEl.textContent = `Conectando à sala ${clean}...`;
           manualModal.classList.add('hidden');
 
@@ -919,36 +965,37 @@
             conn = peer.connect(`${PEER_PREFIX}${clean}`, { reliable: false });
 
             conn.on('open', () => {
-              bannerEl.classList.add('connected');
-              identityEl.textContent = 'Conectado · Pixel Run pronto! Aperte START';
-              vibrate([20, 40, 20]);
+              identityEl.textContent = 'Conectado! Aguardando vaga...';
             });
 
             conn.on('data', (msg) => {
               if (!msg || typeof msg !== 'object') return;
-              if (msg.type === 'connected') {
-                bannerEl.classList.add('connected');
-                identityEl.textContent = 'Conectado · Pixel Run pronto! Aperte START';
+              if (msg.type === 'assigned') {
+                bannerEl.classList.remove('team-blue', 'team-red');
+                bannerEl.classList.add(msg.team === 'blue' ? 'team-blue' : 'team-red');
+                identityEl.textContent = `Você é o ${msg.label} - ${msg.teamLabel}`;
+                vibrate([20, 40, 20]);
+              } else if (msg.type === 'full') {
+                identityEl.textContent = msg.message || 'Sala cheia (4/4)';
               }
             });
 
             conn.on('close', () => {
-              bannerEl.classList.remove('connected');
+              bannerEl.classList.remove('team-blue', 'team-red');
               identityEl.textContent = 'Conexão encerrada. Toque em Trocar Sala.';
             });
 
             conn.on('error', () => {
-              bannerEl.classList.remove('connected');
               identityEl.textContent = `Não foi possível conectar à sala ${clean}`;
             });
           });
 
           peer.on('error', () => {
-            bannerEl.classList.remove('connected');
             identityEl.textContent = `Sala ${clean} não encontrada. Verifique o código.`;
           });
         }
 
+        // Plano B manual
         openManualBtn.addEventListener('click', () => {
           manualInput.value = activeRoom;
           manualModal.classList.remove('hidden');
@@ -964,30 +1011,7 @@
           if (e.key === 'Enter') connectToRoom(manualInput.value);
         });
 
-        // Bloqueia zoom por pinça ou duplo toque rápido no celular
-        ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].forEach((ev) => {
-          document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-        });
-        let lastTouchEnd = 0;
-        document.addEventListener(
-          'touchstart',
-          (e) => {
-            if (e.touches && e.touches.length > 1) e.preventDefault();
-          },
-          { passive: false }
-        );
-        document.addEventListener(
-          'touchend',
-          (e) => {
-            const now = Date.now();
-            if (now - lastTouchEnd <= 350 && !e.target.closest('input')) {
-              e.preventDefault();
-            }
-            lastTouchEnd = now;
-          },
-          { passive: false }
-        );
-
+        // Lê automaticamente ?sala=CODIGO da URL
         const params = new URLSearchParams(window.location.search);
         const urlRoom = params.get('sala');
         if (urlRoom) {
