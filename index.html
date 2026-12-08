@@ -732,7 +732,7 @@
         </div>
       </div>
 
-      <!-- Tela de Pausa com Controles de Brilho e Contraste -->
+      <!-- Tela de Pausa com Controles de Brilho, Contraste e Saturação -->
       <div id="pause-overlay" class="overlay-backdrop interactive hidden">
         <div class="fulltime-card" style="max-width: 440px;">
           <div class="fulltime-title" style="color: #facc15;">JOGO PAUSADO</div>
@@ -751,9 +751,17 @@
               </div>
               <input id="contrast-slider" type="range" min="50" max="150" value="100" style="width: 100%; accent-color: #facc15;" />
             </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px;">
+                <span>Saturação de Cor</span>
+                <span id="saturation-val">100%</span>
+              </div>
+              <input id="saturation-slider" type="range" min="50" max="180" value="100" style="width: 100%; accent-color: #facc15;" />
+            </div>
           </div>
           <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
             <button id="resume-btn" type="button" class="primary-btn">Continuar</button>
+            <button id="reset-display-btn" type="button" class="secondary-btn">Cor Padrão</button>
             <button id="pause-rematch-btn" type="button" class="secondary-btn">Reiniciar</button>
             <button id="pause-lobby-btn" type="button" class="secondary-btn">Lobby</button>
           </div>

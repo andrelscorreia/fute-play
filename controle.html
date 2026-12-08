@@ -494,10 +494,13 @@
       .manual-card {
         width: 100%;
         max-width: 360px;
+        max-height: 92vh;
+        overflow-y: auto;
+        touch-action: pan-y;
         background: #1e293b;
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 16px;
-        padding: 20px;
+        padding: 18px 20px;
         text-align: center;
       }
 
@@ -586,6 +589,28 @@
           display: none;
         }
       }
+      .display-group {
+        text-align: left;
+        margin-bottom: 14px;
+      }
+      .display-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        font-weight: 700;
+        color: #e2e8f0;
+        margin-bottom: 6px;
+      }
+      .display-val {
+        font-family: 'JetBrains Mono', monospace;
+        color: #facc15;
+      }
+      .display-slider {
+        width: 100%;
+        accent-color: #facc15;
+        touch-action: pan-x;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
@@ -595,6 +620,7 @@
         <div id="player-identity" class="player-identity">Conectando à partida...</div>
         <div class="banner-right">
           <span id="room-label" class="room-label">Sala ----</span>
+          <button id="open-display-btn" type="button" class="manual-toggle-btn">Imagem</button>
           <button id="open-manual-btn" type="button" class="manual-toggle-btn">Trocar Sala</button>
         </div>
       </div>
@@ -679,6 +705,43 @@
       </div>
     </div>
 
+    <!-- Modal de Ajuste de Imagem da TV (Brilho, Contraste e Saturação) -->
+    <div id="display-modal" class="manual-modal hidden">
+      <div class="manual-card">
+        <h2 class="manual-title">Imagem na TV</h2>
+        <p class="manual-desc">Ajuste o brilho, contraste e saturação de cor direto pelo celular.</p>
+
+        <div class="display-group">
+          <div class="display-row">
+            <span>Brilho</span>
+            <span id="ctrl-brightness-val" class="display-val">100%</span>
+          </div>
+          <input id="ctrl-brightness" class="display-slider" type="range" min="50" max="150" value="100" />
+        </div>
+
+        <div class="display-group">
+          <div class="display-row">
+            <span>Contraste</span>
+            <span id="ctrl-contrast-val" class="display-val">100%</span>
+          </div>
+          <input id="ctrl-contrast" class="display-slider" type="range" min="50" max="150" value="100" />
+        </div>
+
+        <div class="display-group" style="margin-bottom: 18px">
+          <div class="display-row">
+            <span>Saturação de Cor</span>
+            <span id="ctrl-saturation-val" class="display-val">100%</span>
+          </div>
+          <input id="ctrl-saturation" class="display-slider" type="range" min="50" max="180" value="100" />
+        </div>
+
+        <div class="manual-actions">
+          <button id="display-reset-btn" type="button" class="manual-btn secondary">Padrão</button>
+          <button id="display-close-btn" type="button" class="manual-btn primary">Fechar</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Plano B: Campo Manual de Sala -->
     <div id="manual-modal" class="manual-modal hidden">
       <div class="manual-card">
@@ -711,6 +774,17 @@
         const openManualBtn = document.getElementById('open-manual-btn');
         const manualCancelBtn = document.getElementById('manual-cancel-btn');
         const manualConnectBtn = document.getElementById('manual-connect-btn');
+
+        const displayModal = document.getElementById('display-modal');
+        const openDisplayBtn = document.getElementById('open-display-btn');
+        const displayCloseBtn = document.getElementById('display-close-btn');
+        const displayResetBtn = document.getElementById('display-reset-btn');
+        const ctrlBrightness = document.getElementById('ctrl-brightness');
+        const ctrlContrast = document.getElementById('ctrl-contrast');
+        const ctrlSaturation = document.getElementById('ctrl-saturation');
+        const ctrlBrightnessVal = document.getElementById('ctrl-brightness-val');
+        const ctrlContrastVal = document.getElementById('ctrl-contrast-val');
+        const ctrlSaturationVal = document.getElementById('ctrl-saturation-val');
 
         const dpadZone = document.getElementById('dpad-zone');
         const arrowUp = document.getElementById('arrow-up');
@@ -974,7 +1048,10 @@
                 bannerEl.classList.remove('team-blue', 'team-red');
                 bannerEl.classList.add(msg.team === 'blue' ? 'team-blue' : 'team-red');
                 identityEl.textContent = `Você é o ${msg.label} - ${msg.teamLabel}`;
+                if (msg.display) syncDisplayUI(msg.display);
                 vibrate([20, 40, 20]);
+              } else if (msg.type === 'displaySync') {
+                syncDisplayUI(msg);
               } else if (msg.type === 'full') {
                 identityEl.textContent = msg.message || 'Sala cheia (4/4)';
               }
@@ -994,6 +1071,48 @@
             identityEl.textContent = `Sala ${clean} não encontrada. Verifique o código.`;
           });
         }
+
+        function syncDisplayUI(cfg) {
+          if (cfg.brightness !== undefined) {
+            ctrlBrightness.value = String(cfg.brightness);
+            ctrlBrightnessVal.textContent = `${cfg.brightness}%`;
+          }
+          if (cfg.contrast !== undefined) {
+            ctrlContrast.value = String(cfg.contrast);
+            ctrlContrastVal.textContent = `${cfg.contrast}%`;
+          }
+          if (cfg.saturation !== undefined) {
+            ctrlSaturation.value = String(cfg.saturation);
+            ctrlSaturationVal.textContent = `${cfg.saturation}%`;
+          }
+        }
+
+        function emitDisplaySettings() {
+          const b = Number(ctrlBrightness.value) || 100;
+          const c = Number(ctrlContrast.value) || 100;
+          const s = Number(ctrlSaturation.value) || 100;
+          ctrlBrightnessVal.textContent = `${b}%`;
+          ctrlContrastVal.textContent = `${c}%`;
+          ctrlSaturationVal.textContent = `${s}%`;
+          if (conn && conn.open) {
+            conn.send({ type: 'display', brightness: b, contrast: c, saturation: s });
+          }
+        }
+
+        openDisplayBtn.addEventListener('click', () => {
+          displayModal.classList.remove('hidden');
+        });
+        displayCloseBtn.addEventListener('click', () => {
+          displayModal.classList.add('hidden');
+        });
+        displayResetBtn.addEventListener('click', () => {
+          syncDisplayUI({ brightness: 100, contrast: 100, saturation: 100 });
+          emitDisplaySettings();
+          vibrate(18);
+        });
+        ctrlBrightness.addEventListener('input', emitDisplaySettings);
+        ctrlContrast.addEventListener('input', emitDisplaySettings);
+        ctrlSaturation.addEventListener('input', emitDisplaySettings);
 
         // Plano B manual
         openManualBtn.addEventListener('click', () => {
