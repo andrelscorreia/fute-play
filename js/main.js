@@ -438,10 +438,10 @@ function initPeerHost() {
       const redConnected = Boolean(connectedPeers[2] || connectedPeers[3]);
       if (blueConnected && !redConnected) {
         // Time azul já tem player, coloca obrigatoriamente no time vermelho
-        assignedSlot = [2, 3].find((s) => connectedPeers[s] === null) ?? -1;
+        assignedSlot = (function(f){return f===undefined?-1:f;})([2, 3].find((s) => connectedPeers[s] === null));
       } else if (redConnected && !blueConnected) {
         // Time vermelho já tem player, coloca obrigatoriamente no time azul
-        assignedSlot = [0, 1].find((s) => connectedPeers[s] === null) ?? -1;
+        assignedSlot = (function(f){return f===undefined?-1:f;})([0, 1].find((s) => connectedPeers[s] === null));
       }
     }
 
@@ -930,7 +930,7 @@ try {
     // Detecção inteligente de dispositivo
     const ua = navigator.userAgent || '';
     const isMobileOrTv = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|SmartTV|Tizen|NetCast|WebTV|HbbTV|CrKey/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1200);
-    const defaultMode = isMobileOrTv ? 'auto' : 'normal';
+    const defaultMode = 'auto'; // todos começam no máximo e descem sozinhos se o FPS cair (TV ruim/boa, PC)
     applyQualityMode(defaultMode, 0, false);
   }
 } catch (err) {
