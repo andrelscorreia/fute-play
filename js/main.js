@@ -59,6 +59,8 @@ const toggleCamBtn = document.getElementById('toggle-cam-btn');
 const keeperDiffBtn = document.getElementById('keeper-diff-btn');
 const qualityBtn = document.getElementById('quality-btn');
 const muteBtn = document.getElementById('mute-btn');
+const fullscreenBtn = document.getElementById('fullscreen-btn');
+const lobbyFullscreenBtn = document.getElementById('lobby-fullscreen-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const lobbyBtn = document.getElementById('lobby-btn');
 
@@ -598,6 +600,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'k') keyboardState.pass = true;
   if (k === 'l') keyboardState.tackle = true;
   if (k === 'u' || k === 'shift') keyboardState.finta = true;
+  if (k === 'f') toggleFullscreen();
 });
 
 window.addEventListener('keyup', (e) => {
@@ -1093,6 +1096,57 @@ muteBtn.addEventListener('click', () => {
   audio.setMuted(next);
   muteBtn.textContent = next ? 'Som: Mudo' : 'Som: Ligado';
 });
+
+function getFullscreenElement() {
+  return (
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement ||
+    document.msFullscreenElement ||
+    null
+  );
+}
+
+function updateFullscreenButtons() {
+  const isFs = Boolean(getFullscreenElement());
+  const label = isFs ? 'Sair da Tela Cheia' : 'Tela Cheia';
+  if (fullscreenBtn) fullscreenBtn.textContent = label;
+  if (lobbyFullscreenBtn) lobbyFullscreenBtn.textContent = label;
+}
+
+function toggleFullscreen() {
+  const docEl = document.documentElement;
+  if (getFullscreenElement()) {
+    const exit =
+      document.exitFullscreen ||
+      document.webkitExitFullscreen ||
+      document.mozCancelFullScreen ||
+      document.msExitFullscreen;
+    if (exit) {
+      try {
+        Promise.resolve(exit.call(document)).catch(() => {});
+      } catch (_) {}
+    }
+    return;
+  }
+  const req =
+    docEl.requestFullscreen ||
+    docEl.webkitRequestFullscreen ||
+    docEl.mozRequestFullScreen ||
+    docEl.msRequestFullscreen;
+  if (req) {
+    try {
+      Promise.resolve(req.call(docEl)).catch(() => {});
+    } catch (_) {}
+  }
+}
+
+if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);
+if (lobbyFullscreenBtn) lobbyFullscreenBtn.addEventListener('click', toggleFullscreen);
+['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((ev) => {
+  document.addEventListener(ev, updateFullscreenButtons);
+});
+updateFullscreenButtons();
 
 copyLinkBtn.addEventListener('click', async () => {
   try {
